@@ -36,7 +36,7 @@ internal sealed class LhmCollector : ITelemetryProvider
             IsCpuEnabled = true,
             IsGpuEnabled = true,
             IsMemoryEnabled = true,
-            IsMotherboardEnabled = true,
+            IsMotherboardEnabled = false,
             IsStorageEnabled = true,
             IsBatteryEnabled = false,
             IsControllerEnabled = false,

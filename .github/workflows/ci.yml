@@ -41,21 +41,209 @@ jobs:
         shell: pwsh
         run: |
           $exe = "publish/win-x64/MonitorDeHardware.exe"
-          if (-not (Test-Path $exe)) { throw "Missing $exe" }
-          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
-          $peOffset = [System.BitConverter]::ToInt32($bytes, 0x3C)
-          $sig = [System.BitConverter]::ToUInt32($bytes, $peOffset)
-          if ($sig -ne 0x00004550) { throw "Invalid PE signature" }
-          $optOffset = $peOffset + 24
-          $subsystem = [System.BitConverter]::ToUInt16($bytes, $optOffset + 68)
-          if ($subsystem -ne 2) { throw "Expected IMAGE_SUBSYSTEM_WINDOWS_GUI (2), got $subsystem" }
-          $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $exe))
-          if ($vi.ProductVersion -notmatch '^0\.0\.1(\+|$)') { throw "Unexpected ProductVersion: $($vi.ProductVersion)" }
-          if ($vi.FileVersion -ne '0.0.1.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
-          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe))
-          if ($null -eq $icon) { throw "Embedded icon missing" }
-          $icon.Dispose()
-          Write-Host "PE OK: subsystem=$subsystem file_version=$($vi.FileVersion) product_version=$($vi.ProductVersion)"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Missing $exe" }
+          $exePath = (Resolve-Path -LiteralPath $exe).ProviderPath
+
+          $fs = [System.IO.File]::OpenRead($exePath)
+          try {
+            $br = [System.IO.BinaryReader]::new($fs)
+            if ($fs.Length -lt 0x40) { throw "File too small to be a valid PE image" }
+            $fs.Position = 0
+            $mz = $br.ReadUInt16()
+            if ($mz -ne 0x5A4D) { throw "Invalid MZ signature" }
+            $fs.Position = 0x3C
+            $peOffset = [int64]$br.ReadUInt32()
+            if ($peOffset -lt 0 -or ($peOffset + 24) -gt $fs.Length) { throw "Invalid PE header offset: $peOffset" }
+            $fs.Position = $peOffset
+            $sig = $br.ReadUInt32()
+            if ($sig -ne 0x00004550) { throw "Invalid PE signature" }
+
+            $null = $br.ReadUInt16() # Machine
+            $numberOfSections = [int]$br.ReadUInt16()
+            $null = $br.ReadUInt32() # TimeDateStamp
+            $null = $br.ReadUInt32() # PointerToSymbolTable
+            $null = $br.ReadUInt32() # NumberOfSymbols
+            $sizeOfOptionalHeader = [int]$br.ReadUInt16()
+            $null = $br.ReadUInt16() # Characteristics
+
+            $optOffset = $peOffset + 24
+            if (($optOffset + $sizeOfOptionalHeader) -gt $fs.Length -or $sizeOfOptionalHeader -lt 96) {
+              throw "Truncated PE optional header"
+            }
+
+            $fs.Position = $optOffset
+            $magic = $br.ReadUInt16()
+            if ($magic -eq 0x010B) {
+              $numRvaOffset = $optOffset + 92
+              $rsrcDirOffset = $optOffset + 112
+            }
+            elseif ($magic -eq 0x020B) {
+              $numRvaOffset = $optOffset + 108
+              $rsrcDirOffset = $optOffset + 128
+            }
+            else {
+              throw ("Unsupported PE optional header magic: 0x{0:X4}" -f $magic)
+            }
+
+            if (($optOffset + 70) -gt ($optOffset + $sizeOfOptionalHeader)) { throw "Optional header too small for Subsystem" }
+            $fs.Position = $optOffset + 68
+            $subsystem = [int]$br.ReadUInt16()
+            if ($subsystem -ne 2) { throw "Expected IMAGE_SUBSYSTEM_WINDOWS_GUI (2), got $subsystem" }
+
+            $vi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exePath)
+            if ($vi.ProductVersion -notmatch '^0\.0\.1(\+|$)') { throw "Unexpected ProductVersion: $($vi.ProductVersion)" }
+            if ($vi.FileVersion -ne '0.0.1.0') { throw "Unexpected FileVersion: $($vi.FileVersion)" }
+
+            if (($rsrcDirOffset + 8) -gt ($optOffset + $sizeOfOptionalHeader)) {
+              throw "PE optional header missing resource data directory"
+            }
+            $fs.Position = $numRvaOffset
+            $numRvaAndSizes = $br.ReadUInt32()
+            if ($numRvaAndSizes -le 2) { throw "PE image has no resource data directory" }
+
+            $fs.Position = $rsrcDirOffset
+            $rsrcRva = $br.ReadUInt32()
+            $rsrcSize = $br.ReadUInt32()
+            if ($rsrcRva -eq 0 -or $rsrcSize -lt 16) { throw "Embedded resource section missing or empty" }
+
+            $secTableOffset = $optOffset + $sizeOfOptionalHeader
+            if (($secTableOffset + ([int64]$numberOfSections * 40)) -gt $fs.Length) {
+              throw "Truncated PE section table"
+            }
+            $sections = [System.Collections.Generic.List[object]]::new()
+            for ($i = 0; $i -lt $numberOfSections; $i++) {
+              $fs.Position = $secTableOffset + ($i * 40) + 8
+              $vSize = $br.ReadUInt32()
+              $vAddr = $br.ReadUInt32()
+              $rawSize = $br.ReadUInt32()
+              $rawPtr = $br.ReadUInt32()
+              $sections.Add([pscustomobject]@{
+                VSize = [uint64]$vSize
+                VA = [uint64]$vAddr
+                RawSize = [uint64]$rawSize
+                RawPtr = [uint64]$rawPtr
+              })
+            }
+
+            $rvaToOffset = {
+              param([uint64]$rva, [uint64]$minBytes)
+              foreach ($s in $sections) {
+                $span = if ($s.VSize -gt $s.RawSize) { $s.VSize } else { $s.RawSize }
+                if ($rva -ge $s.VA -and $rva -lt ($s.VA + $span)) {
+                  $rel = $rva - $s.VA
+                  if ($rel -ge $s.RawSize -or ($rel + $minBytes) -gt $s.RawSize) {
+                    throw ("RVA 0x{0:X} exceeds section raw data bounds" -f $rva)
+                  }
+                  $off = [int64]($s.RawPtr + $rel)
+                  if ($off -lt 0 -or ($off + [int64]$minBytes) -gt $fs.Length) {
+                    throw ("RVA 0x{0:X} exceeds file bounds" -f $rva)
+                  }
+                  return $off
+                }
+              }
+              throw ("Unable to map RVA 0x{0:X} to a PE section" -f $rva)
+            }
+
+            $rsrcBase = & $rvaToOffset ([uint64]$rsrcRva) 16
+
+            $readDirEntries = {
+              param([uint32]$relDirOffset)
+              $dirFileOff = $rsrcBase + [int64]$relDirOffset
+              if ($relDirOffset -ge $rsrcSize -or ($dirFileOff + 16) -gt $fs.Length) {
+                throw "Resource directory out of bounds"
+              }
+              $fs.Position = $dirFileOff + 12
+              $namedCount = [int]$br.ReadUInt16()
+              $idCount = [int]$br.ReadUInt16()
+              $totalCount = $namedCount + $idCount
+              if (($dirFileOff + 16 + ([int64]$totalCount * 8)) -gt $fs.Length) {
+                throw "Resource directory entries out of bounds"
+              }
+              $entries = [System.Collections.Generic.List[object]]::new()
+              for ($j = 0; $j -lt $totalCount; $j++) {
+                $fs.Position = $dirFileOff + 16 + ($j * 8)
+                $nameField = $br.ReadUInt32()
+                $dataField = $br.ReadUInt32()
+                $entries.Add([pscustomobject]@{
+                  IsNamed = ($nameField -ge [uint32]2147483648)
+                  Id = [uint32]($nameField -band 0x7FFFFFFF)
+                  IsDir = ($dataField -ge [uint32]2147483648)
+                  Offset = [uint32]($dataField -band 0x7FFFFFFF)
+                })
+              }
+              return $entries
+            }
+
+            $readDataEntry = {
+              param([uint32]$relEntryOffset)
+              $entryFileOff = $rsrcBase + [int64]$relEntryOffset
+              if ($relEntryOffset -ge $rsrcSize -or ($entryFileOff + 16) -gt $fs.Length) {
+                throw "Resource data entry out of bounds"
+              }
+              $fs.Position = $entryFileOff
+              $dataRva = $br.ReadUInt32()
+              $dataSize = $br.ReadUInt32()
+              return [pscustomobject]@{ Rva = [uint64]$dataRva; Size = [uint64]$dataSize }
+            }
+
+            $rootEntries = & $readDirEntries 0
+            $rtIconDir = $rootEntries | Where-Object { -not $_.IsNamed -and $_.Id -eq 3 -and $_.IsDir } | Select-Object -First 1
+            $rtGroupIconDir = $rootEntries | Where-Object { -not $_.IsNamed -and $_.Id -eq 14 -and $_.IsDir } | Select-Object -First 1
+            if ($null -eq $rtGroupIconDir) { throw "Embedded RT_GROUP_ICON (ID 14) resource missing" }
+            if ($null -eq $rtIconDir) { throw "Embedded RT_ICON (ID 3) resource missing" }
+
+            $iconSizes = @{}
+            foreach ($iconEntry in (& $readDirEntries $rtIconDir.Offset)) {
+              if ($iconEntry.IsNamed -or -not $iconEntry.IsDir) { continue }
+              $sizesList = [System.Collections.Generic.List[uint64]]::new()
+              foreach ($langEntry in (& $readDirEntries $iconEntry.Offset)) {
+                if ($langEntry.IsDir) { continue }
+                $data = & $readDataEntry $langEntry.Offset
+                if ($data.Size -gt 0) {
+                  $null = & $rvaToOffset $data.Rva $data.Size
+                  $sizesList.Add($data.Size)
+                }
+              }
+              if ($sizesList.Count -gt 0) {
+                $iconSizes[[uint32]$iconEntry.Id] = $sizesList
+              }
+            }
+
+            $validGroups = 0
+            $totalFrames = 0
+            foreach ($groupEntry in (& $readDirEntries $rtGroupIconDir.Offset)) {
+              if (-not $groupEntry.IsDir) { continue }
+              foreach ($langEntry in (& $readDirEntries $groupEntry.Offset)) {
+                if ($langEntry.IsDir) { continue }
+                $data = & $readDataEntry $langEntry.Offset
+                if ($data.Size -lt 6) { continue }
+                $grpOff = & $rvaToOffset $data.Rva $data.Size
+                $fs.Position = $grpOff
+                $idReserved = [int]$br.ReadUInt16()
+                $idType = [int]$br.ReadUInt16()
+                $idCount = [int]$br.ReadUInt16()
+                $minSize = [uint64](6 + ($idCount * 14))
+                if ($idReserved -ne 0 -or $idType -ne 1 -or $idCount -lt 1 -or $data.Size -lt $minSize) {
+                  throw "Invalid GRPICONDIR header in RT_GROUP_ICON resource"
+                }
+                for ($k = 0; $k -lt $idCount; $k++) {
+                  $fs.Position = $grpOff + 6 + ($k * 14) + 8
+                  $bytesInRes = [uint64]$br.ReadUInt32()
+                  $iconId = [uint32]$br.ReadUInt16()
+                  if ($bytesInRes -eq 0 -or -not $iconSizes.ContainsKey($iconId) -or -not $iconSizes[$iconId].Contains($bytesInRes)) {
+                    throw "RT_GROUP_ICON entry references missing or size-mismatched RT_ICON ID $iconId ($bytesInRes bytes)"
+                  }
+                  $totalFrames++
+                }
+                $validGroups++
+              }
+            }
+            if ($validGroups -lt 1) { throw "No valid RT_GROUP_ICON resource entries found" }
+            Write-Host "PE OK: subsystem=$subsystem file_version=$($vi.FileVersion) product_version=$($vi.ProductVersion) rt_group_icon_groups=$validGroups rt_icon_frames=$totalFrames"
+          }
+          finally {
+            $fs.Dispose()
+          }
 
       - name: Package portable zip and SHA256SUMS
         shell: pwsh

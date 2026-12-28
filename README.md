@@ -20,7 +20,7 @@ Aplicativo local de janela única em português brasileiro para acompanhar uso, 
 
 ## Por que o Windows pede permissão de administrador (UAC)
 
-O acesso a sensores de temperatura de núcleos do processador, placa-mãe e memória RAM no Windows exige privilégios elevados (`requireAdministrator`). Sem essa permissão, grande parte das leituras físicas não é exposta pelo sistema.
+O acesso a sensores de temperatura de núcleos do processador e módulos de memória RAM no Windows exige privilégios elevados (`requireAdministrator`). Sem essa permissão, grande parte das leituras físicas não é exposta pelo sistema.
 
 ## Driver opcional `PawnIO` (não embutido)
 
@@ -28,7 +28,7 @@ Este projeto **não** inclui o antigo driver `WinRing0` (bloqueado pelo Windows)
 
 - Caso o `PawnIO` não esteja instalado (ou o Windows impeça sua abertura), o aplicativo continua funcionando normalmente e exibe uma faixa discreta no topo com link direto para a página oficial:
   `https://github.com/namazso/PawnIO.Setup/releases/latest`
-- Instale apenas o instalador oficial assinado se desejar habilitar leituras adicionais de temperatura de CPU, placa-mãe e módulos de memória.
+- Instale apenas o instalador oficial assinado se desejar habilitar leituras adicionais de temperatura de CPU e módulos de memória RAM.
 
 ## Pré-requisitos de execução
 

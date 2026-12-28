@@ -54,16 +54,47 @@ internal sealed class DiskMapper
     public (List<RawStorageTemp> StorageTemps, List<RawDriveVolume> Drives) Map(IReadOnlyList<IHardware> storageHardware)
     {
         string systemDrive = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
-        DriveInfo[] fixedDrives = DriveInfo.GetDrives()
-            .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
-            .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+        bool enumerationOk = true;
+        DriveInfo[] rawDrives;
+        try
+        {
+            rawDrives = DriveInfo.GetDrives();
+        }
+        catch
+        {
+            rawDrives = [];
+            enumerationOk = false;
+        }
+
+        var fixedDriveList = new List<(DriveInfo Drive, string Name)>();
+        foreach (DriveInfo d in rawDrives)
+        {
+            try
+            {
+                if (d.DriveType == DriveType.Fixed && d.IsReady)
+                    fixedDriveList.Add((d, d.Name));
+            }
+            catch
+            {
+                enumerationOk = false;
+            }
+        }
+
+        DriveInfo[] fixedDrives = fixedDriveList
+            .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(entry => entry.Drive)
             .ToArray();
 
-        string sig = string.Join("|", fixedDrives.Select(d => d.Name));
-        if (!string.Equals(sig, _lastVolumeSignature, StringComparison.Ordinal))
+        if (enumerationOk)
         {
-            _lastVolumeSignature = sig;
-            RefreshTopology(fixedDrives);
+            string sig = string.Join("|", fixedDriveList
+                .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(entry => entry.Name));
+            if (!string.Equals(sig, _lastVolumeSignature, StringComparison.Ordinal))
+            {
+                _lastVolumeSignature = sig;
+                RefreshTopology(fixedDrives);
+            }
         }
 
         // Map unique model names -> physical disk key; duplicate models stay ambiguous (null).

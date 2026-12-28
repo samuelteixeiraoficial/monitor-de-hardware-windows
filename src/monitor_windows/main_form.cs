@@ -90,7 +90,7 @@ internal sealed class MainForm : Form
         Color linkColor = dark ? Color.FromArgb(147, 197, 253) : Color.FromArgb(29, 78, 216);
 
         string message = status.State == PawnIoState.NotInstalled
-            ? "Leituras completas de CPU, placa-mãe e memória exigem o driver opcional PawnIO (não embutido)."
+            ? "Leituras completas de CPU e módulos de memória RAM exigem o driver opcional PawnIO (não embutido)."
             : $"O PawnIO ({status.InstalledVersion}) parece instalado, mas não pôde ser aberto (reinicie ou verifique a Integridade de Memória).";
 
         var closeBtn = new Button

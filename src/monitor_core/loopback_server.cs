@@ -161,6 +161,7 @@ public sealed class LoopbackServer : IAsyncDisposable
                     active_clients = _hub.ActiveClients,
                     polling_active = _hub.PollingActive,
                     sample_count = _hub.SampleCount,
+                    consecutive_errors = _hub.ConsecutiveErrors,
                 }, JsonOptions);
                 await WriteJsonAsync(stream, 200, "OK", body, isHead, ct).ConfigureAwait(false);
                 break;

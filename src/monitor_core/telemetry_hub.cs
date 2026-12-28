@@ -16,6 +16,7 @@ public sealed class TelemetryHub : IDisposable
     private SamplePayload? _latest;
     private Task? _loopTask;
     private long _sampleCount;
+    private long _consecutiveErrors;
     private bool _disposed;
 
     public TelemetryHub(
@@ -38,6 +39,8 @@ public sealed class TelemetryHub : IDisposable
     }
 
     public long SampleCount => Interlocked.Read(ref _sampleCount);
+
+    public long ConsecutiveErrors => Interlocked.Read(ref _consecutiveErrors);
 
     public bool PollingActive => _loopTask is not null && !_loopTask.IsCompleted && !_cts.IsCancellationRequested;
 
@@ -69,6 +72,7 @@ public sealed class TelemetryHub : IDisposable
             targets = [.. _subscribers];
         }
 
+        Interlocked.Exchange(ref _consecutiveErrors, 0);
         Interlocked.Increment(ref _sampleCount);
         foreach (Channel<SamplePayload> ch in targets)
             ch.Writer.TryWrite(sample);
@@ -131,11 +135,26 @@ public sealed class TelemetryHub : IDisposable
         using var timer = new PeriodicTimer(_interval);
         try
         {
-            CollectOnce();
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
-                CollectOnce();
+            do
+            {
+                try
+                {
+                    CollectOnce();
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception)
+                {
+                    if (ct.IsCancellationRequested)
+                        break;
+                    Interlocked.Increment(ref _consecutiveErrors);
+                }
+            }
+            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             // Clean shutdown.
         }

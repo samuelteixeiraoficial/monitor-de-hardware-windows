@@ -96,6 +96,54 @@ public sealed class ContractTests
     }
 
     [Fact]
+    public async Task TelemetryHub_SurvivesTransientExceptionsAndReportsRecovery()
+    {
+        int calls = 0;
+        var faultTwoRecorded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowRecovery = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new StubProvider(() =>
+        {
+            int n = Interlocked.Increment(ref calls);
+            if (n == 1)
+                throw new IOException("Transient drive enumeration failure");
+            if (n == 2)
+                throw new OperationCanceledException("Spurious provider timeout");
+            if (n == 3)
+            {
+                faultTwoRecorded.TrySetResult();
+                if (!allowRecovery.Task.Wait(TimeSpan.FromSeconds(5)))
+                    throw new TimeoutException("Test did not release recovery gate");
+            }
+            return new RawSystemSnapshot(42.0, 55.0, 8e9, 16e9, [], [], [], []);
+        });
+
+        using var hub = new TelemetryHub(provider, sampleInterval: TimeSpan.FromMilliseconds(20), clock: () => calls);
+        (var reader, _, IDisposable sub) = hub.Subscribe();
+        using (sub)
+        {
+            hub.Start();
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await faultTwoRecorded.Task.WaitAsync(timeoutCts.Token);
+
+            Assert.True(hub.PollingActive);
+            Assert.Equal(2, hub.ConsecutiveErrors);
+            Assert.Equal(0, hub.SampleCount);
+
+            allowRecovery.TrySetResult();
+            SamplePayload received = await reader.ReadAsync(timeoutCts.Token);
+
+            Assert.True(hub.PollingActive);
+            Assert.True(hub.SampleCount >= 1);
+            Assert.Equal(0, hub.ConsecutiveErrors);
+            Assert.Equal(42.0, received.Live.Cpu);
+        }
+
+        Assert.True(hub.PollingActive);
+        hub.Dispose();
+        Assert.False(hub.PollingActive);
+    }
+
+    [Fact]
     public void TelemetryHub_CapsRingBufferAt901Points()
     {
         int tick = 0;
