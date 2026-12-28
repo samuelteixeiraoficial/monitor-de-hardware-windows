@@ -1,0 +1,90 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+==============================================
+
+This project (`monitor-de-hardware-windows`) is licensed under the Mozilla
+Public License Version 2.0 (`MPL-2.0`). See `LICENSE` for the full license text.
+
+It incorporates or depends on the following third-party software components:
+
+-------------------------------------------------------------------------------
+1. hardware_monitor (UI assets, SVG icon, and frozen visual design reference)
+   Copyright (c) 2026 Samuel Teixeira
+   License: MIT License
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+-------------------------------------------------------------------------------
+2. LibreHardwareMonitorLib 0.9.6
+   Upstream: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+   Commit: 3d331e3370efb858411f19511373eff65a218701
+   License: Mozilla Public License Version 2.0 (MPL-2.0)
+   License URL: https://licenses.nuget.org/MPL-2.0
+
+-------------------------------------------------------------------------------
+3. PawnIO.Modules (embedded .bin modules inside LibreHardwareMonitorLib 0.9.6)
+   Upstream: https://github.com/namazso/PawnIO.Modules
+   License: GNU Lesser General Public License Version 2.1 (LGPL-2.1)
+
+   Note: The PawnIO kernel-driver installer (`PawnIO_setup.exe`) is NOT bundled
+   with this software. Users may optionally install the official signed PawnIO
+   driver directly from https://github.com/namazso/PawnIO.Setup/releases/latest.
+
+-------------------------------------------------------------------------------
+4. DiskInfoToolkit 1.1.2 (dependency of LibreHardwareMonitorLib 0.9.6)
+   Upstream: https://github.com/Blacktempel/DiskInfoToolkit
+   License: Mozilla Public License Version 2.0 (MPL-2.0)
+
+-------------------------------------------------------------------------------
+5. RAMSPDToolkit-NDD 1.4.2 (dependency of LibreHardwareMonitorLib 0.9.6)
+   Upstream: https://github.com/Blacktempel/RAMSPDToolkit
+   License: Mozilla Public License Version 2.0 (MPL-2.0)
+
+-------------------------------------------------------------------------------
+6. BlackSharp.Core 1.0.7 (transitive dependency of DiskInfoToolkit / RAMSPDToolkit-NDD)
+   Upstream: https://github.com/Blacktempel/BlackSharp
+   License: Mozilla Public License Version 2.0 (MPL-2.0)
+
+-------------------------------------------------------------------------------
+7. HidSharp 2.6.4 (dependency of LibreHardwareMonitorLib 0.9.6)
+   Copyright 2010-2025 James F. Bellinger
+   Upstream: https://software.seekye.com/hidsharp
+   License: Apache License Version 2.0 (Apache-2.0)
+   License URL: https://www.apache.org/licenses/LICENSE-2.0
+
+-------------------------------------------------------------------------------
+8. Microsoft.Web.WebView2 1.0.4443.33
+   Copyright (C) Microsoft Corporation. All rights reserved.
+   Upstream: https://aka.ms/webview
+   License: Microsoft WebView2 SDK BSD-style redistribution license (see
+   LICENSE.txt distributed inside the Microsoft.Web.WebView2 NuGet package).
+
+-------------------------------------------------------------------------------
+9. System.Management 10.0.2, System.IO.Ports 10.0.3,
+   System.IO.FileSystem.AccessControl 5.0.0 & .NET 10 Runtime
+   Copyright (c) .NET Foundation and Contributors
+   Upstream: https://dot.net/
+   License: MIT License (https://licenses.nuget.org/MIT)
+   Note: Self-contained Windows distributions bundle Microsoft .NET 10 runtime
+   binaries under the MIT License and the accompanying third-party notices
+   published with the .NET Runtime.
+
+-------------------------------------------------------------------------------
+10. Mono.Posix.NETStandard 1.0.0 (transitive NuGet metadata dependency on Unix)
+    Upstream: https://go.microsoft.com/fwlink/?linkid=869051
+    License info: https://go.microsoft.com/fwlink/?linkid=869050

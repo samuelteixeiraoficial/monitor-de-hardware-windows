@@ -1,0 +1,11 @@
+docs/design_references/*.html -text !eol
+src/monitor_core/ui/*.html text eol=lf
+src/monitor_core/ui/*.css text eol=lf
+src/monitor_core/ui/*.js text eol=lf
+src/monitor_core/ui/*.svg text eol=lf
+*.ico binary
+*.cs text eol=lf
+*.csproj text eol=lf
+*.manifest text eol=lf
+*.yml text eol=lf
+*.md text eol=lf

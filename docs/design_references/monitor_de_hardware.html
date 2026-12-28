@@ -1,0 +1,2638 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor de Hardware</title>
+  <script>
+    (function () {
+      try {
+        var saved = null;
+        try { saved = localStorage.getItem('hw_monitor_theme_pref'); } catch (_) {}
+        var pref = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
+        var sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
+        document.documentElement.setAttribute('data-theme', resolved);
+        document.documentElement.setAttribute('data-theme-pref', pref);
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root,
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg-canvas: #F3F4F7;
+      --bg-header: rgba(243, 244, 247, 0.86);
+      --surface-card: #FFFFFF;
+      --surface-subtle: #F7F8FA;
+      --surface-inset: #EAECF1;
+      --surface-pill-active: #FFFFFF;
+      --surface-tooltip: rgba(255, 255, 255, 0.95);
+
+      --border-card: rgba(15, 23, 42, 0.075);
+      --border-subtle: rgba(15, 23, 42, 0.055);
+      --border-strong: rgba(15, 23, 42, 0.14);
+
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -6px rgba(15, 23, 42, 0.045);
+      --shadow-pill: 0 1px 2px rgba(15, 23, 42, 0.08), 0 1px 1px rgba(15, 23, 42, 0.04);
+      --shadow-tooltip: 0 10px 28px -6px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+      --text-primary: #111827;
+      --text-secondary: #4B5563;
+      --text-muted: #64748B;
+
+      --accent-cpu: #2563EB;
+      --accent-cpu-fill-top: rgba(37, 99, 235, 0.20);
+      --accent-cpu-fill-bottom: rgba(37, 99, 235, 0.0);
+
+      --accent-gpu: #6366F1;
+      --accent-gpu-fill-top: rgba(99, 102, 241, 0.20);
+      --accent-gpu-fill-bottom: rgba(99, 102, 241, 0.0);
+
+      --accent-ram: #3B82F6;
+      --accent-storage: #4F6B95;
+
+      --chart-grid: rgba(15, 23, 42, 0.065);
+      --chart-hairline: rgba(15, 23, 42, 0.28);
+      --chart-axis-text: #64748B;
+
+      --status-normal-fg: #047857;
+      --status-normal-bg: rgba(16, 185, 129, 0.12);
+      --status-normal-bar: #10B981;
+
+      --status-warm-fg: #B45309;
+      --status-warm-bg: rgba(245, 158, 11, 0.14);
+      --status-warm-bar: #F59E0B;
+
+      --status-hot-fg: #B91C1C;
+      --status-hot-bg: rgba(239, 68, 68, 0.13);
+      --status-hot-bar: #EF4444;
+
+      --status-na-fg: #64748B;
+      --status-na-bg: rgba(100, 116, 139, 0.11);
+
+      --focus-ring: #2563EB;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-canvas: #0E1014;
+      --bg-header: rgba(14, 16, 20, 0.84);
+      --surface-card: #161920;
+      --surface-subtle: #1C2029;
+      --surface-inset: #222733;
+      --surface-pill-active: #2E3545;
+      --surface-tooltip: rgba(26, 30, 39, 0.95);
+
+      --border-card: rgba(255, 255, 255, 0.075);
+      --border-subtle: rgba(255, 255, 255, 0.055);
+      --border-strong: rgba(255, 255, 255, 0.14);
+
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 12px 28px -8px rgba(0, 0, 0, 0.36);
+      --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-tooltip: 0 12px 30px -6px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+
+      --text-primary: #F3F4F6;
+      --text-secondary: #A1A9B8;
+      --text-muted: #8792A3;
+
+      --accent-cpu: #60A5FA;
+      --accent-cpu-fill-top: rgba(96, 165, 250, 0.23);
+      --accent-cpu-fill-bottom: rgba(96, 165, 250, 0.0);
+
+      --accent-gpu: #818CF8;
+      --accent-gpu-fill-top: rgba(129, 140, 248, 0.23);
+      --accent-gpu-fill-bottom: rgba(129, 140, 248, 0.0);
+
+      --accent-ram: #60A5FA;
+      --accent-storage: #7597C9;
+
+      --chart-grid: rgba(255, 255, 255, 0.065);
+      --chart-hairline: rgba(255, 255, 255, 0.34);
+      --chart-axis-text: #8792A3;
+
+      --status-normal-fg: #34D399;
+      --status-normal-bg: rgba(52, 211, 153, 0.13);
+      --status-normal-bar: #34D399;
+
+      --status-warm-fg: #FBBF24;
+      --status-warm-bg: rgba(251, 191, 36, 0.14);
+      --status-warm-bar: #FBBF24;
+
+      --status-hot-fg: #F87171;
+      --status-hot-bg: rgba(248, 113, 113, 0.15);
+      --status-hot-bar: #F87171;
+
+      --status-na-fg: #8E99AB;
+      --status-na-bg: rgba(148, 163, 184, 0.11);
+
+      --focus-ring: #60A5FA;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, Cantarell, 'Noto Sans', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      min-height: 100vh;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:focus-visible,
+    .chart-stage:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Fail-closed runtime error banner */
+    .runtime-error-banner {
+      margin: 12px auto 0;
+      max-width: 1480px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--status-hot-bg);
+      color: var(--status-hot-fg);
+      border: 1px solid currentColor;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .runtime-error-banner[hidden] {
+      display: none !important;
+    }
+
+    /* Top Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg-header);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      box-shadow: var(--shadow-pill);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-cpu);
+      flex-shrink: 0;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: 1.03125rem;
+      font-weight: 600;
+      letter-spacing: -0.018em;
+      color: var(--text-primary);
+    }
+
+    /* Live / Pause Toggle Pill */
+    .live-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 32px;
+      min-width: 112px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      box-shadow: var(--shadow-pill);
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+      justify-content: space-between;
+    }
+
+    .live-toggle:hover {
+      border-color: var(--border-strong);
+    }
+
+    .live-toggle-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--status-normal-bar);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .live-dot::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      background: var(--status-normal-bar);
+      opacity: 0.32;
+      animation: livePulse 2.2s ease-in-out infinite;
+    }
+
+    .live-toggle[data-paused="true"] .live-dot {
+      background: var(--status-warm-bar);
+    }
+
+    .live-toggle[data-paused="true"] .live-dot::after {
+      animation: none;
+      opacity: 0;
+    }
+
+    .live-toggle-action-icon {
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    @keyframes livePulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.18; }
+      50% { transform: scale(1.35); opacity: 0.42; }
+    }
+
+    .controls-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Segmented Controls */
+    .segmented-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-inset);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .seg-btn {
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 7px;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .seg-btn[aria-pressed="true"],
+    .seg-btn[aria-checked="true"] {
+      background: var(--surface-pill-active);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-pill);
+    }
+
+    /* Subtle compact theme switcher */
+    .segmented-theme {
+      padding: 2px;
+      border-radius: 9px;
+    }
+
+    .segmented-theme .seg-btn {
+      height: 25px;
+      padding: 0 9px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      border-radius: 6px;
+    }
+
+    .segmented-theme .seg-btn[aria-checked="true"] {
+      color: var(--text-primary);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 18px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Card Surface */
+    .card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-card);
+      border-radius: 18px;
+      box-shadow: var(--shadow-card);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .card-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .indicator-cpu { background: var(--accent-cpu); }
+    .indicator-gpu { background: var(--accent-gpu); }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .card-meta-count {
+      font-size: 0.78125rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* Semantic Pills */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .status-pill[data-tone="normal"] {
+      background: var(--status-normal-bg);
+      color: var(--status-normal-fg);
+    }
+
+    .status-pill[data-tone="warm"] {
+      background: var(--status-warm-bg);
+      color: var(--status-warm-fg);
+    }
+
+    .status-pill[data-tone="hot"] {
+      background: var(--status-hot-bg);
+      color: var(--status-hot-fg);
+    }
+
+    .status-pill[data-tone="na"] {
+      background: var(--status-na-bg);
+      color: var(--status-na-fg);
+    }
+
+    /* Primary Telemetry Hero Grid */
+    .telemetry-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .hero-metrics-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      margin-bottom: 16px;
+    }
+
+    .hero-primary-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .hero-percent-value {
+      font-size: 2.875rem;
+      font-weight: 600;
+      line-height: 0.96;
+      letter-spacing: -0.04em;
+      color: var(--text-primary);
+    }
+
+    .hero-percent-symbol {
+      font-size: 1.45rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      letter-spacing: -0.02em;
+    }
+
+    .hero-secondary-cluster {
+      display: flex;
+      align-items: flex-end;
+      gap: 20px;
+    }
+
+    .secondary-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .secondary-stat-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .secondary-stat-value-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .thermal-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--status-normal-bar);
+      transition: background-color 0.25s ease;
+    }
+
+    .thermal-dot[data-tone="warm"] { background: var(--status-warm-bar); }
+    .thermal-dot[data-tone="hot"] { background: var(--status-hot-bar); }
+
+    .secondary-stat-value {
+      font-size: 1.3125rem;
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    /* Chart Stage & Floating Tooltip */
+    .chart-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 214px;
+      border-radius: 12px;
+      user-select: none;
+      touch-action: pan-y;
+    }
+
+    .card-gpu .chart-stage {
+      min-height: 162px;
+    }
+
+    .chart-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 10;
+      background: var(--surface-tooltip);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 11px;
+      box-shadow: var(--shadow-tooltip);
+      min-width: 138px;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      will-change: transform, opacity;
+    }
+
+    .chart-tooltip[data-visible="true"] {
+      opacity: 1;
+    }
+
+    .tooltip-time {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tooltip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+    }
+
+    .tooltip-key {
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tooltip-swatch {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .tooltip-val {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    /* Integrated GPU VRAM Strip */
+    .vram-block {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .vram-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .vram-label {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .vram-numbers {
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .vram-free {
+      font-weight: 500;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+
+    .meter-fill-gpu {
+      background: var(--accent-gpu);
+    }
+
+    .meter-fill-gpu[data-near-limit="true"] {
+      background: var(--status-warm-bar);
+    }
+
+    /* Lower Telemetry Trio Grid */
+    .telemetry-lower-grid {
+      display: grid;
+      grid-template-columns: minmax(290px, 0.82fr) minmax(360px, 1.09fr) minmax(360px, 1.09fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    /* Memória RAM Card */
+    .ram-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      flex: 1;
+    }
+
+    .ram-hero {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ram-used-line {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .ram-used-primary {
+      font-size: 2.125rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      color: var(--text-primary);
+    }
+
+    .ram-total-secondary {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .ram-free-callout {
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--status-normal-fg);
+    }
+
+    .ram-meter-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .ram-meter-track {
+      height: 12px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      overflow: hidden;
+    }
+
+    .meter-fill-ram {
+      background: var(--accent-ram);
+    }
+
+    .meter-fill-ram[data-near-limit="true"] {
+      background: var(--status-warm-bar);
+    }
+
+    .ram-scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .ram-breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ram-tile {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ram-tile-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tile-swatch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .swatch-used { background: var(--accent-ram); }
+    .swatch-free { background: var(--border-strong); }
+
+    .ram-tile-value {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .ram-tile-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Temperaturas Sensor List */
+    .sensors-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .sensor-row {
+      display: grid;
+      grid-template-columns: minmax(134px, 1.35fr) minmax(60px, 1fr) 88px 52px;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 8px;
+      border-radius: 9px;
+      transition: background-color 0.15s ease;
+    }
+
+    .sensor-row:hover {
+      background: var(--surface-subtle);
+    }
+
+    .sensor-name {
+      font-size: 0.84375rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .sensor-row[data-tone="na"] .sensor-name {
+      color: var(--text-secondary);
+    }
+
+    .sensor-bar-track {
+      height: 5px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      overflow: hidden;
+    }
+
+    .sensor-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+
+    .sensor-bar-fill[data-tone="normal"] { background: var(--status-normal-bar); }
+    .sensor-bar-fill[data-tone="warm"] { background: var(--status-warm-bar); }
+    .sensor-bar-fill[data-tone="hot"] { background: var(--status-hot-bar); }
+    .sensor-bar-fill[data-tone="na"] { width: 0% !important; background: transparent; }
+
+    .sensor-badge-cell {
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .sensor-pill {
+      height: 21px;
+      padding: 0 8px;
+      font-size: 0.71875rem;
+      font-weight: 600;
+    }
+
+    .sensor-temp {
+      text-align: right;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .sensor-row[data-tone="na"] .sensor-temp {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Armazenamento Drives List */
+    .drives-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      justify-content: space-between;
+    }
+
+    .drive-item {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .drive-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .drive-name-group {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .drive-name {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .drive-role {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .drive-temp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78125rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .drive-temp-badge[data-available="false"] {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+    }
+
+    .drive-bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      overflow: hidden;
+    }
+
+    .drive-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent-storage);
+      transition: width 0.4s ease, background-color 0.3s ease;
+    }
+
+    .drive-bar-fill[data-near-capacity="true"] {
+      background: var(--status-warm-bar);
+    }
+
+    .drive-bottom-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.78125rem;
+    }
+
+    .drive-used-text {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .drive-free-text {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .drive-free-text[data-near-capacity="true"] {
+      color: var(--status-warm-fg);
+    }
+
+    /* Responsive Breakpoints */
+    /* Half-Screen / Split Monitor: 768px - 1279px */
+    @media (max-width: 1279px) {
+      .telemetry-lower-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .card-ram {
+        grid-column: 1 / -1;
+      }
+
+      .ram-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 22px;
+      }
+
+      .ram-left-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+    }
+
+    @media (min-width: 1280px) {
+      .ram-left-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+    }
+
+    @media (max-width: 1039px) {
+      .telemetry-hero-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .chart-stage,
+      .card-gpu .chart-stage {
+        min-height: 196px;
+      }
+    }
+
+    @media (max-width: 920px) {
+      .sensor-row {
+        grid-template-columns: 1fr auto 48px;
+        row-gap: 5px;
+      }
+
+      .sensor-bar-track {
+        grid-column: 1 / -1;
+        order: 4;
+        height: 4px;
+      }
+    }
+
+    /* Compact Narrow Column: < 768px */
+    @media (max-width: 767px) {
+      .header-inner {
+        padding: 12px 16px;
+        gap: 10px;
+      }
+
+      .brand-cluster {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .controls-cluster {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .seg-btn {
+        height: 30px;
+        padding: 0 10px;
+      }
+
+      .segmented-theme .seg-btn {
+        height: 28px;
+        padding: 0 8px;
+      }
+
+      .workspace {
+        padding: 14px 16px 24px;
+        gap: 14px;
+      }
+
+      .card {
+        padding: 16px 16px;
+        border-radius: 16px;
+      }
+
+      .hero-percent-value {
+        font-size: 2.45rem;
+      }
+
+      .secondary-stat-value {
+        font-size: 1.1875rem;
+      }
+
+      .telemetry-lower-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .ram-body {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .controls-cluster {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .segmented-group {
+        justify-content: space-between;
+      }
+
+      .segmented-group .seg-btn {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .live-dot::after {
+        animation: none;
+      }
+
+      .meter-fill,
+      .sensor-bar-fill,
+      .drive-bar-fill,
+      .status-pill,
+      .seg-btn {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="runtime-error-banner" class="runtime-error-banner" role="alert" hidden></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-cluster">
+        <div class="brand-title-wrap">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M1.75 8.5H4.25L5.9 4.25L8.25 11.75L10.35 6.5L11.75 8.5H14.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <h1 class="app-title">Monitor de Hardware</h1>
+        </div>
+
+        <button
+          type="button"
+          id="btn-live-toggle"
+          class="live-toggle tabular"
+          aria-pressed="false"
+          data-paused="false"
+          title="Pausar atualização ao vivo"
+        >
+          <span class="live-toggle-left">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="live-status-text">Ao vivo</span>
+          </span>
+          <span class="live-toggle-action-icon" id="live-action-icon" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+              <rect x="2.5" y="2" width="2.3" height="8" rx="1" fill="currentColor"/>
+              <rect x="7.2" y="2" width="2.3" height="8" rx="1" fill="currentColor"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="segmented-group" role="group" aria-label="Janela de tempo dos gráficos">
+          <button type="button" class="seg-btn tabular" data-window="60" aria-pressed="true">1 min</button>
+          <button type="button" class="seg-btn tabular" data-window="300" aria-pressed="false">5 min</button>
+          <button type="button" class="seg-btn tabular" data-window="900" aria-pressed="false">15 min</button>
+        </div>
+
+        <div class="segmented-group segmented-theme" role="radiogroup" aria-label="Tema de aparência">
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="light" aria-checked="false">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 1.6V3.1M8 12.9V14.4M1.6 8H3.1M12.9 8H14.4M3.48 3.48L4.54 4.54M11.46 11.46L12.52 12.52M12.52 3.48L11.46 4.54M4.54 11.46L3.48 12.52" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span>Claro</span>
+          </button>
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="dark" aria-checked="false">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.4 10.1A5.7 5.7 0 0 1 5.9 2.6a5.75 5.75 0 1 0 7.5 7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span>Escuro</span>
+          </button>
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="system" aria-checked="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="8.2" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 13.5H10.5M8 11.2V13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Sistema</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Primary Live Telemetry Pair -->
+    <div class="telemetry-hero-grid">
+      <!-- Processador (CPU) -->
+      <section class="card card-cpu" aria-labelledby="heading-cpu">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-indicator indicator-cpu" aria-hidden="true"></span>
+            <h2 id="heading-cpu" class="card-title">Processador</h2>
+          </div>
+          <span id="cpu-load-pill" class="status-pill" data-tone="normal">Leve</span>
+        </div>
+
+        <div class="hero-metrics-row tabular">
+          <div class="hero-primary-stat" aria-label="Uso atual do processador">
+            <span id="cpu-usage-val" class="hero-percent-value">42</span>
+            <span class="hero-percent-symbol">%</span>
+          </div>
+
+          <div class="hero-secondary-cluster">
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Temperatura</span>
+              <div class="secondary-stat-value-row">
+                <span id="cpu-temp-dot" class="thermal-dot" data-tone="normal" aria-hidden="true"></span>
+                <span id="cpu-temp-val" class="secondary-stat-value">58 °C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="cpu-chart-stage"
+          class="chart-stage"
+          tabindex="0"
+          role="img"
+          aria-label="Gráfico de uso do processador em tempo real"
+        >
+          <canvas id="cpu-canvas" class="chart-canvas"></canvas>
+          <div id="cpu-tooltip" class="chart-tooltip tabular" data-visible="false" aria-hidden="true">
+            <div class="tooltip-time" id="cpu-tt-time">Agora</div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">
+                <span class="tooltip-swatch" style="background: var(--accent-cpu);"></span>
+                Uso
+              </span>
+              <span class="tooltip-val" id="cpu-tt-usage">42%</span>
+            </div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">Temperatura</span>
+              <span class="tooltip-val" id="cpu-tt-temp">58 °C</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Placa de Vídeo (GPU) -->
+      <section class="card card-gpu" aria-labelledby="heading-gpu">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-indicator indicator-gpu" aria-hidden="true"></span>
+            <h2 id="heading-gpu" class="card-title">Placa de Vídeo</h2>
+          </div>
+          <span id="gpu-load-pill" class="status-pill" data-tone="warm">Moderado</span>
+        </div>
+
+        <div class="hero-metrics-row tabular">
+          <div class="hero-primary-stat" aria-label="Uso atual da placa de vídeo">
+            <span id="gpu-usage-val" class="hero-percent-value">54</span>
+            <span class="hero-percent-symbol">%</span>
+          </div>
+
+          <div class="hero-secondary-cluster">
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Consumo</span>
+              <div class="secondary-stat-value-row">
+                <span id="gpu-power-val" class="secondary-stat-value">186 W</span>
+              </div>
+            </div>
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Temperatura</span>
+              <div class="secondary-stat-value-row">
+                <span id="gpu-temp-dot" class="thermal-dot" data-tone="normal" aria-hidden="true"></span>
+                <span id="gpu-temp-val" class="secondary-stat-value">62 °C</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="gpu-chart-stage"
+          class="chart-stage"
+          tabindex="0"
+          role="img"
+          aria-label="Gráfico de uso da placa de vídeo em tempo real"
+        >
+          <canvas id="gpu-canvas" class="chart-canvas"></canvas>
+          <div id="gpu-tooltip" class="chart-tooltip tabular" data-visible="false" aria-hidden="true">
+            <div class="tooltip-time" id="gpu-tt-time">Agora</div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">
+                <span class="tooltip-swatch" style="background: var(--accent-gpu);"></span>
+                Uso
+              </span>
+              <span class="tooltip-val" id="gpu-tt-usage">54%</span>
+            </div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">Temperatura</span>
+              <span class="tooltip-val" id="gpu-tt-temp">62 °C</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="vram-block tabular">
+          <div class="vram-header">
+            <span class="vram-label">Memória de Vídeo (VRAM)</span>
+            <span class="vram-numbers">
+              <span id="vram-used-text">10,8 GB de 24 GB</span>
+              <span id="vram-free-text" class="vram-free">(13,2 GB livres)</span>
+            </span>
+          </div>
+          <div class="meter-track" role="progressbar" aria-label="Uso de memória de vídeo" aria-valuemin="0" aria-valuemax="24" id="vram-progressbar" aria-valuenow="10.8">
+            <div id="vram-meter-fill" class="meter-fill meter-fill-gpu" style="width: 45%;"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Lower Telemetry Trio -->
+    <div class="telemetry-lower-grid">
+      <!-- Memória RAM -->
+      <section class="card card-ram" aria-labelledby="heading-ram">
+        <div class="card-header">
+          <h2 id="heading-ram" class="card-title">Memória RAM</h2>
+          <span id="ram-percent-pill" class="status-pill tabular" data-tone="normal">44%</span>
+        </div>
+
+        <div class="ram-body tabular">
+          <div class="ram-left-stack">
+            <div class="ram-hero">
+              <div class="ram-used-line">
+                <span id="ram-used-primary" class="ram-used-primary">42,2 GB</span>
+                <span id="ram-total-secondary" class="ram-total-secondary">de 96 GB</span>
+              </div>
+              <div id="ram-free-callout" class="ram-free-callout">53,8 GB livres</div>
+            </div>
+
+            <div class="ram-meter-section">
+              <div class="ram-meter-track" role="progressbar" aria-label="Uso de memória RAM" aria-valuemin="0" aria-valuemax="96" id="ram-progressbar" aria-valuenow="42.2">
+                <div id="ram-meter-fill" class="meter-fill meter-fill-ram" style="width: 44%;"></div>
+              </div>
+              <div class="ram-scale-labels" aria-hidden="true">
+                <span>0 GB</span>
+                <span>24 GB</span>
+                <span>48 GB</span>
+                <span>72 GB</span>
+                <span>96 GB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ram-breakdown-grid">
+            <div class="ram-tile">
+              <span class="ram-tile-label">
+                <span class="tile-swatch swatch-used" aria-hidden="true"></span>
+                Em uso
+              </span>
+              <span id="ram-tile-used" class="ram-tile-value">42,2 GB</span>
+              <span id="ram-tile-used-pct" class="ram-tile-sub">44% ocupados</span>
+            </div>
+
+            <div class="ram-tile">
+              <span class="ram-tile-label">
+                <span class="tile-swatch swatch-free" aria-hidden="true"></span>
+                Disponível
+              </span>
+              <span id="ram-tile-free" class="ram-tile-value">53,8 GB</span>
+              <span id="ram-tile-free-pct" class="ram-tile-sub">56% livres</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Temperaturas -->
+      <section class="card card-temps" aria-labelledby="heading-temps">
+        <div class="card-header">
+          <h2 id="heading-temps" class="card-title">Temperaturas</h2>
+          <span id="sensors-count-label" class="card-meta-count tabular"></span>
+        </div>
+        <div id="sensors-list" class="sensors-list tabular" role="list"></div>
+      </section>
+
+      <!-- Armazenamento -->
+      <section class="card card-storage" aria-labelledby="heading-storage">
+        <div class="card-header">
+          <h2 id="heading-storage" class="card-title">Armazenamento</h2>
+          <span id="drives-count-label" class="card-meta-count tabular"></span>
+        </div>
+        <div id="drives-list" class="drives-list tabular" role="list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var errorBanner = document.getElementById('runtime-error-banner');
+      function reportRuntimeError(err) {
+        try {
+          if (!errorBanner) return;
+          var msg = (err && err.message) ? err.message : String(err || 'Erro desconhecido');
+          errorBanner.textContent = 'Falha na interface do Monitor de Hardware: ' + msg;
+          errorBanner.hidden = false;
+        } catch (_) {}
+      }
+
+      window.addEventListener('error', function (e) {
+        reportRuntimeError(e.error || e.message);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        reportRuntimeError(e.reason);
+      });
+
+      try {
+        var MAX_HISTORY_SEC = 900; // 15 minutes at 1 sample/sec => 901 points
+        var RAM_TOTAL_GB = 96;
+        var VRAM_TOTAL_GB = 24;
+
+        // Hardware sensor definitions (dynamic array accommodating any number of host sensors)
+        var SENSOR_DEFS = [
+          { id: 'cpu',        name: 'Processador',          minScale: 25, maxScale: 95,  warmAt: 66, hotAt: 79, available: true },
+          { id: 'gpu',        name: 'Placa de Vídeo',       minScale: 25, maxScale: 92,  warmAt: 65, hotAt: 78, available: true },
+          { id: 'gpu_mem',    name: 'Memória da GPU',       minScale: 28, maxScale: 98,  warmAt: 68, hotAt: 80, available: true },
+          { id: 'mobo',       name: 'Placa-Mãe',            minScale: 22, maxScale: 75,  warmAt: 50, hotAt: 62, available: true },
+          { id: 'coolant',    name: 'Refrigeração Líquida', minScale: 20, maxScale: 52,  warmAt: 37, hotAt: 42, available: true },
+          { id: 'ssd_main',   name: 'SSD Principal',        minScale: 22, maxScale: 78,  warmAt: 52, hotAt: 64, available: true },
+          { id: 'ssd_work',   name: 'SSD Secundário',       minScale: 22, maxScale: 78,  warmAt: 52, hotAt: 64, available: true },
+          { id: 'ssd_media',  name: 'SSD de Mídia',         minScale: 22, maxScale: 78,  warmAt: 52, hotAt: 64, available: true },
+          { id: 'aux_header', name: 'Sensor do Gabinete',   minScale: 20, maxScale: 70,  warmAt: 48, hotAt: 58, available: false }
+        ];
+
+        // Installed storage volumes (dynamic array scaling cleanly from 1 to 6+ drives)
+        var DRIVE_DEFS = [
+          {
+            id: 'drive_sys',
+            name: 'Sistema e Aplicativos',
+            role: 'SSD Principal',
+            usedGB: 640,
+            totalGB: 2000,
+            sensorId: 'ssd_main'
+          },
+          {
+            id: 'drive_proj',
+            name: 'Projetos e Criação',
+            role: 'SSD Secundário',
+            usedGB: 2480,
+            totalGB: 4000,
+            sensorId: 'ssd_work'
+          },
+          {
+            id: 'drive_media',
+            name: 'Biblioteca de Mídia',
+            role: 'SSD de Mídia',
+            usedGB: 3560,
+            totalGB: 4000,
+            sensorId: 'ssd_media'
+          },
+          {
+            id: 'drive_backup',
+            name: 'Backup Externo',
+            role: 'Unidade de Arquivo',
+            usedGB: 4120,
+            totalGB: 8000,
+            sensorId: null
+          }
+        ];
+
+        var state = {
+          isPaused: false,
+          targetWindowSec: 60,
+          displayWindowSec: 60,
+          windowAnimStartSec: 60,
+          windowAnimStartTime: 0,
+          windowAnimating: false,
+          themePref: document.documentElement.getAttribute('data-theme-pref') || 'system',
+          resolvedTheme: document.documentElement.getAttribute('data-theme') || 'dark',
+          simTimeSec: 0,
+          history: [],
+          live: {
+            cpu: 42,
+            gpu: 54,
+            gpuPower: 186,
+            vramUsed: 10.8,
+            ramUsed: 42.2,
+            temps: {
+              cpu: 58,
+              gpu: 62,
+              gpu_mem: 67,
+              mobo: 41,
+              coolant: 33.8,
+              ssd_main: 43,
+              ssd_work: 46.5,
+              ssd_media: 40.5,
+              aux_header: null
+            }
+          },
+          hover: {
+            cpu: { active: false, ratioX: 1, keyOffsetSec: null },
+            gpu: { active: false, ratioX: 1, keyOffsetSec: null }
+          }
+        };
+
+        // Formatting Utilities (Brazilian Portuguese)
+        function clamp(val, min, max) {
+          return Math.max(min, Math.min(max, val));
+        }
+
+        function formatPtDecimal(num, digits) {
+          return num.toFixed(digits).replace('.', ',');
+        }
+
+        function formatCapacity(gb) {
+          if (gb >= 1000) {
+            var tb = gb / 1000;
+            var decimals = (Math.round(tb * 100) % 100 === 0) ? 0 : 2;
+            return formatPtDecimal(tb, decimals) + ' TB';
+          }
+          return Math.round(gb) + ' GB';
+        }
+
+        function formatTimeOffsetPt(secAgo) {
+          var s = Math.max(0, Math.round(secAgo));
+          if (s === 0) return 'Agora';
+          if (s < 60) return 'Há ' + s + ' s';
+          var mins = Math.floor(s / 60);
+          var rem = s % 60;
+          if (rem === 0) return 'Há ' + mins + ' min';
+          return 'Há ' + mins + ' min ' + (rem < 10 ? '0' + rem : rem) + ' s';
+        }
+
+        function classifyLoad(pct) {
+          var rounded = Math.round(pct);
+          if (rounded >= 73) return { label: 'Intenso', tone: 'hot' };
+          if (rounded >= 40) return { label: 'Moderado', tone: 'warm' };
+          return { label: 'Leve', tone: 'normal' };
+        }
+
+        function classifyThermal(temp, def) {
+          if (temp === null || temp === undefined || !Number.isFinite(temp) || !def.available) {
+            return { label: 'Indisponível', tone: 'na', text: '—', pct: 0 };
+          }
+          var rounded = Math.round(temp);
+          var tone = 'normal';
+          var label = 'Normal';
+          if (rounded >= def.hotAt) {
+            tone = 'hot';
+            label = 'Quente';
+          } else if (rounded >= def.warmAt) {
+            tone = 'warm';
+            label = 'Aquecendo';
+          }
+          var pct = clamp(((temp - def.minScale) / (def.maxScale - def.minScale)) * 100, 6, 100);
+          return {
+            label: label,
+            tone: tone,
+            text: rounded + ' °C',
+            pct: pct
+          };
+        }
+
+        // Organic Multi-Phase Workstation Workload & Thermal Inertia Engine
+        function smoothPulse(t, center, halfWidth) {
+          var dist = Math.abs(t - center);
+          if (dist >= halfWidth) return 0;
+          var u = dist / halfWidth;
+          return 0.5 * (1 + Math.cos(Math.PI * u));
+        }
+
+        function targetWorkloadAt(t) {
+          // Base gentle workstation breathing
+          var baseCpu = 17 + 5.5 * Math.sin(t * 0.075) + 3.5 * Math.sin(t * 0.19 + 1.1) + 2.2 * Math.cos(t * 0.43);
+          var baseGpu = 13 + 5.0 * Math.sin(t * 0.062 + 0.7) + 3.8 * Math.cos(t * 0.16) + 2.0 * Math.sin(t * 0.37 + 2.0);
+
+          // Historical activity envelopes (for t < 0 across the 15-minute buffer)
+          var histBurst1 = smoothPulse(t, -740, 65); // ~12 min ago moderate task
+          var histBurst2 = smoothPulse(t, -530, 75); // ~9 min ago heavy render
+          var histBurst3 = smoothPulse(t, -210, 60); // ~3.5 min ago creative session
+          var openLeadIn = smoothPulse(t, -4, 24);   // Active moderate state right around page open
+
+          var cpuBoost = histBurst1 * 38 + histBurst2 * 64 + histBurst3 * 42 + openLeadIn * 31;
+          var gpuBoost = histBurst1 * 30 + histBurst2 * 73 + histBurst3 * 51 + openLeadIn * 41;
+
+          // Continuous repeating organic workstation cycle for live viewing (t >= -15)
+          if (t > -20) {
+            var cyclePeriod = 68;
+            var phase = ((t + 20) % cyclePeriod + cyclePeriod) % cyclePeriod;
+            var cycleIdx = Math.floor((t + 20) / cyclePeriod);
+            var variance = 0.92 + 0.14 * Math.sin(cycleIdx * 1.7 + 0.5);
+
+            // Moderate build-up followed by a brief intense render crest, then a calm cool-down phase
+            var modWave = smoothPulse(phase, 22, 18) * 32 * variance;
+            var highCrest = smoothPulse(phase, 39, 12) * 67 * variance;
+            var secondaryTask = smoothPulse(phase, 55, 8) * 18;
+
+            cpuBoost = Math.max(cpuBoost, modWave + highCrest * 0.95 + secondaryTask);
+            gpuBoost = Math.max(gpuBoost, modWave * 1.12 + highCrest * 1.04 + secondaryTask * 0.7);
+          }
+
+          var targetCpu = clamp(baseCpu + cpuBoost, 8, 94);
+          var targetGpu = clamp(baseGpu + gpuBoost, 6, 96);
+
+          return { cpu: targetCpu, gpu: targetGpu };
+        }
+
+        var simState = {
+          cpu: 20,
+          gpu: 16,
+          gpuPower: 48,
+          vramUsed: 9.8,
+          ramUsed: 41.2,
+          temps: {
+            cpu: 46,
+            gpu: 43,
+            gpu_mem: 49,
+            mobo: 39.5,
+            coolant: 32.2,
+            ssd_main: 42.0,
+            ssd_work: 45.2,
+            ssd_media: 39.8
+          }
+        };
+
+        function stepSimulation(t) {
+          var targets = targetWorkloadAt(t);
+
+          // Smooth load inertia (avoids jagged single-second jumps)
+          simState.cpu += (targets.cpu - simState.cpu) * 0.34;
+          simState.gpu += (targets.gpu - simState.gpu) * 0.32;
+
+          var cpuNorm = simState.cpu / 100;
+          var gpuNorm = simState.gpu / 100;
+
+          // Realistic GPU power draw (32W idle -> ~335W intense load)
+          var targetPower = 30 + Math.pow(gpuNorm, 1.12) * 295 + cpuNorm * 10;
+          simState.gpuPower += (targetPower - simState.gpuPower) * 0.42;
+
+          // High-inertia VRAM & RAM allocation drift
+          var targetVram = 9.4 + gpuNorm * 5.2 + 0.8 * Math.sin(t * 0.018);
+          simState.vramUsed = clamp(simState.vramUsed + (targetVram - simState.vramUsed) * 0.08, 6.2, 21.8);
+
+          var targetRam = 40.4 + (cpuNorm * 4.6 + gpuNorm * 2.4) + 1.1 * Math.sin(t * 0.012 + 0.9);
+          simState.ramUsed = clamp(simState.ramUsed + (targetRam - simState.ramUsed) * 0.06, 28.0, 84.0);
+
+          // First-order thermal mass equations with authentic component time constants
+          var ambient = 24.5;
+          var coolantEq = ambient + 6.8 + (cpuNorm * 6.8 + gpuNorm * 3.8);
+          simState.temps.coolant += (coolantEq - simState.temps.coolant) / 28;
+
+          var cpuEq = simState.temps.coolant + 11.5 + Math.pow(cpuNorm, 1.08) * 39.5;
+          simState.temps.cpu += (cpuEq - simState.temps.cpu) / 6.5;
+
+          var gpuEq = ambient + 16.0 + Math.pow(gpuNorm, 1.06) * 43.5;
+          simState.temps.gpu += (gpuEq - simState.temps.gpu) / 7.5;
+
+          var gpuMemEq = simState.temps.gpu + 4.8 + gpuNorm * 4.2;
+          simState.temps.gpu_mem += (gpuMemEq - simState.temps.gpu_mem) / 8.5;
+
+          var moboEq = ambient + 14.5 + (cpuNorm + gpuNorm) * 4.2;
+          simState.temps.mobo += (moboEq - simState.temps.mobo) / 38;
+
+          var ssdMainEq = ambient + 17.5 + cpuNorm * 4.8 + 0.7 * Math.sin(t * 0.03);
+          simState.temps.ssd_main += (ssdMainEq - simState.temps.ssd_main) / 26;
+
+          var ssdWorkEq = ambient + 20.2 + (cpuNorm * 3.8 + gpuNorm * 4.2);
+          simState.temps.ssd_work += (ssdWorkEq - simState.temps.ssd_work) / 24;
+
+          var ssdMediaEq = ambient + 15.2 + gpuNorm * 2.8;
+          simState.temps.ssd_media += (ssdMediaEq - simState.temps.ssd_media) / 32;
+
+          // Sync live snapshot
+          state.live.cpu = simState.cpu;
+          state.live.gpu = simState.gpu;
+          state.live.gpuPower = simState.gpuPower;
+          state.live.vramUsed = simState.vramUsed;
+          state.live.ramUsed = simState.ramUsed;
+          state.live.temps.cpu = simState.temps.cpu;
+          state.live.temps.gpu = simState.temps.gpu;
+          state.live.temps.gpu_mem = simState.temps.gpu_mem;
+          state.live.temps.mobo = simState.temps.mobo;
+          state.live.temps.coolant = simState.temps.coolant;
+          state.live.temps.ssd_main = simState.temps.ssd_main;
+          state.live.temps.ssd_work = simState.temps.ssd_work;
+          state.live.temps.ssd_media = simState.temps.ssd_media;
+          state.live.temps.aux_header = null;
+
+          state.history.push({
+            cpu: simState.cpu,
+            cpuTemp: simState.temps.cpu,
+            gpu: simState.gpu,
+            gpuTemp: simState.temps.gpu,
+            gpuPower: simState.gpuPower
+          });
+
+          if (state.history.length > MAX_HISTORY_SEC + 1) {
+            state.history.shift();
+          }
+        }
+
+        function seedHistoricalTelemetry() {
+          state.history = [];
+          // Warm up thermal state before recording 901 seconds
+          for (var w = -MAX_HISTORY_SEC - 60; w < -MAX_HISTORY_SEC; w++) {
+            stepSimulation(w);
+          }
+          state.history = [];
+          for (var t = -MAX_HISTORY_SEC; t <= 0; t++) {
+            stepSimulation(t);
+          }
+          state.simTimeSec = 0;
+        }
+
+        // DOM References
+        var dom = {
+          btnLive: document.getElementById('btn-live-toggle'),
+          liveStatusText: document.getElementById('live-status-text'),
+          liveActionIcon: document.getElementById('live-action-icon'),
+          windowBtns: Array.prototype.slice.call(document.querySelectorAll('[data-window]')),
+          themeBtns: Array.prototype.slice.call(document.querySelectorAll('[data-theme-choice]')),
+
+          cpuLoadPill: document.getElementById('cpu-load-pill'),
+          cpuUsageVal: document.getElementById('cpu-usage-val'),
+          cpuTempDot: document.getElementById('cpu-temp-dot'),
+          cpuTempVal: document.getElementById('cpu-temp-val'),
+          cpuStage: document.getElementById('cpu-chart-stage'),
+          cpuCanvas: document.getElementById('cpu-canvas'),
+          cpuTooltip: document.getElementById('cpu-tooltip'),
+          cpuTtTime: document.getElementById('cpu-tt-time'),
+          cpuTtUsage: document.getElementById('cpu-tt-usage'),
+          cpuTtTemp: document.getElementById('cpu-tt-temp'),
+
+          gpuLoadPill: document.getElementById('gpu-load-pill'),
+          gpuUsageVal: document.getElementById('gpu-usage-val'),
+          gpuPowerVal: document.getElementById('gpu-power-val'),
+          gpuTempDot: document.getElementById('gpu-temp-dot'),
+          gpuTempVal: document.getElementById('gpu-temp-val'),
+          gpuStage: document.getElementById('gpu-chart-stage'),
+          gpuCanvas: document.getElementById('gpu-canvas'),
+          gpuTooltip: document.getElementById('gpu-tooltip'),
+          gpuTtTime: document.getElementById('gpu-tt-time'),
+          gpuTtUsage: document.getElementById('gpu-tt-usage'),
+          gpuTtTemp: document.getElementById('gpu-tt-temp'),
+
+          vramUsedText: document.getElementById('vram-used-text'),
+          vramFreeText: document.getElementById('vram-free-text'),
+          vramMeterFill: document.getElementById('vram-meter-fill'),
+          vramProgressbar: document.getElementById('vram-progressbar'),
+
+          ramPercentPill: document.getElementById('ram-percent-pill'),
+          ramUsedPrimary: document.getElementById('ram-used-primary'),
+          ramTotalSecondary: document.getElementById('ram-total-secondary'),
+          ramFreeCallout: document.getElementById('ram-free-callout'),
+          ramMeterFill: document.getElementById('ram-meter-fill'),
+          ramProgressbar: document.getElementById('ram-progressbar'),
+          ramTileUsed: document.getElementById('ram-tile-used'),
+          ramTileUsedPct: document.getElementById('ram-tile-used-pct'),
+          ramTileFree: document.getElementById('ram-tile-free'),
+          ramTileFreePct: document.getElementById('ram-tile-free-pct'),
+
+          sensorsCountLabel: document.getElementById('sensors-count-label'),
+          sensorsList: document.getElementById('sensors-list'),
+          drivesCountLabel: document.getElementById('drives-count-label'),
+          drivesList: document.getElementById('drives-list')
+        };
+
+        var sensorRowRefs = {};
+        var driveRowRefs = {};
+
+        function buildSensorRows() {
+          dom.sensorsList.innerHTML = '';
+          dom.sensorsCountLabel.textContent = SENSOR_DEFS.length + (SENSOR_DEFS.length === 1 ? ' sensor' : ' sensores');
+
+          SENSOR_DEFS.forEach(function (def) {
+            var row = document.createElement('div');
+            row.className = 'sensor-row';
+            row.setAttribute('role', 'listitem');
+            row.setAttribute('data-tone', 'normal');
+
+            var nameEl = document.createElement('span');
+            nameEl.className = 'sensor-name';
+            nameEl.textContent = def.name;
+
+            var trackEl = document.createElement('div');
+            trackEl.className = 'sensor-bar-track';
+            trackEl.setAttribute('aria-hidden', 'true');
+
+            var fillEl = document.createElement('div');
+            fillEl.className = 'sensor-bar-fill';
+            fillEl.setAttribute('data-tone', 'normal');
+            trackEl.appendChild(fillEl);
+
+            var badgeCell = document.createElement('div');
+            badgeCell.className = 'sensor-badge-cell';
+
+            var pillEl = document.createElement('span');
+            pillEl.className = 'status-pill sensor-pill';
+            pillEl.setAttribute('data-tone', 'normal');
+            badgeCell.appendChild(pillEl);
+
+            var tempEl = document.createElement('span');
+            tempEl.className = 'sensor-temp';
+
+            row.appendChild(nameEl);
+            row.appendChild(trackEl);
+            row.appendChild(badgeCell);
+            row.appendChild(tempEl);
+
+            dom.sensorsList.appendChild(row);
+            sensorRowRefs[def.id] = {
+              row: row,
+              fill: fillEl,
+              pill: pillEl,
+              temp: tempEl
+            };
+          });
+        }
+
+        function buildDriveRows() {
+          dom.drivesList.innerHTML = '';
+          dom.drivesCountLabel.textContent = DRIVE_DEFS.length + (DRIVE_DEFS.length === 1 ? ' unidade' : ' unidades');
+
+          DRIVE_DEFS.forEach(function (drive) {
+            var item = document.createElement('div');
+            item.className = 'drive-item';
+            item.setAttribute('role', 'listitem');
+
+            var topRow = document.createElement('div');
+            topRow.className = 'drive-top-row';
+
+            var nameGroup = document.createElement('div');
+            nameGroup.className = 'drive-name-group';
+
+            var nameEl = document.createElement('span');
+            nameEl.className = 'drive-name';
+            nameEl.textContent = drive.name;
+
+            var roleEl = document.createElement('span');
+            roleEl.className = 'drive-role';
+            roleEl.textContent = drive.role;
+
+            nameGroup.appendChild(nameEl);
+            nameGroup.appendChild(roleEl);
+
+            var tempBadge = document.createElement('span');
+            tempBadge.className = 'drive-temp-badge';
+
+            topRow.appendChild(nameGroup);
+            topRow.appendChild(tempBadge);
+
+            var pct = clamp(Math.round((drive.usedGB / drive.totalGB) * 100), 0, 100);
+            var nearCap = pct >= 85;
+
+            var trackEl = document.createElement('div');
+            trackEl.className = 'drive-bar-track';
+            trackEl.setAttribute('role', 'progressbar');
+            trackEl.setAttribute('aria-label', 'Espaço ocupado em ' + drive.name);
+            trackEl.setAttribute('aria-valuemin', '0');
+            trackEl.setAttribute('aria-valuemax', '100');
+            trackEl.setAttribute('aria-valuenow', String(pct));
+
+            var fillEl = document.createElement('div');
+            fillEl.className = 'drive-bar-fill';
+            fillEl.setAttribute('data-near-capacity', nearCap ? 'true' : 'false');
+            fillEl.style.width = pct + '%';
+            trackEl.appendChild(fillEl);
+
+            var bottomRow = document.createElement('div');
+            bottomRow.className = 'drive-bottom-row';
+
+            var usedEl = document.createElement('span');
+            usedEl.className = 'drive-used-text';
+            usedEl.textContent = formatCapacity(drive.usedGB) + ' de ' + formatCapacity(drive.totalGB) + ' (' + pct + '%)';
+
+            var freeGB = Math.max(0, drive.totalGB - drive.usedGB);
+            var freeEl = document.createElement('span');
+            freeEl.className = 'drive-free-text';
+            freeEl.setAttribute('data-near-capacity', nearCap ? 'true' : 'false');
+            freeEl.textContent = formatCapacity(freeGB) + ' livres';
+
+            bottomRow.appendChild(usedEl);
+            bottomRow.appendChild(freeEl);
+
+            item.appendChild(topRow);
+            item.appendChild(trackEl);
+            item.appendChild(bottomRow);
+
+            dom.drivesList.appendChild(item);
+            driveRowRefs[drive.id] = {
+              tempBadge: tempBadge
+            };
+          });
+        }
+
+        function findSensorDef(id) {
+          for (var i = 0; i < SENSOR_DEFS.length; i++) {
+            if (SENSOR_DEFS[i].id === id) return SENSOR_DEFS[i];
+          }
+          return SENSOR_DEFS[0];
+        }
+
+        function renderReadouts() {
+          var cpuDef = findSensorDef('cpu');
+          var gpuDef = findSensorDef('gpu');
+
+          // CPU Card
+          var cpuPct = Math.round(state.live.cpu);
+          var cpuLoad = classifyLoad(state.live.cpu);
+          var cpuTherm = classifyThermal(state.live.temps.cpu, cpuDef);
+
+          dom.cpuUsageVal.textContent = String(cpuPct);
+          dom.cpuLoadPill.textContent = cpuLoad.label;
+          dom.cpuLoadPill.setAttribute('data-tone', cpuLoad.tone);
+          dom.cpuTempVal.textContent = cpuTherm.text;
+          dom.cpuTempDot.setAttribute('data-tone', cpuTherm.tone);
+          dom.cpuStage.setAttribute(
+            'aria-label',
+            'Gráfico do processador: uso atual ' + cpuPct + '%, temperatura ' + cpuTherm.text + ', carga ' + cpuLoad.label.toLowerCase()
+          );
+
+          // GPU Card
+          var gpuPct = Math.round(state.live.gpu);
+          var gpuLoad = classifyLoad(state.live.gpu);
+          var gpuTherm = classifyThermal(state.live.temps.gpu, gpuDef);
+          var gpuWatts = Math.round(state.live.gpuPower);
+
+          dom.gpuUsageVal.textContent = String(gpuPct);
+          dom.gpuLoadPill.textContent = gpuLoad.label;
+          dom.gpuLoadPill.setAttribute('data-tone', gpuLoad.tone);
+          dom.gpuPowerVal.textContent = gpuWatts + ' W';
+          dom.gpuTempVal.textContent = gpuTherm.text;
+          dom.gpuTempDot.setAttribute('data-tone', gpuTherm.tone);
+          dom.gpuStage.setAttribute(
+            'aria-label',
+            'Gráfico da placa de vídeo: uso atual ' + gpuPct + '%, temperatura ' + gpuTherm.text + ', consumo ' + gpuWatts + ' Watts'
+          );
+
+          // VRAM Readout (ensuring exact arithmetic consistency between used & free)
+          var vramUsedRounded = Math.round(state.live.vramUsed * 10) / 10;
+          var vramFreeRounded = Math.max(0, Math.round((VRAM_TOTAL_GB - vramUsedRounded) * 10) / 10);
+          var vramPct = clamp((vramUsedRounded / VRAM_TOTAL_GB) * 100, 0, 100);
+
+          dom.vramUsedText.textContent = formatPtDecimal(vramUsedRounded, 1) + ' GB de ' + VRAM_TOTAL_GB + ' GB';
+          dom.vramFreeText.textContent = '(' + formatPtDecimal(vramFreeRounded, 1) + ' GB livres)';
+          dom.vramMeterFill.style.width = vramPct.toFixed(1) + '%';
+          dom.vramMeterFill.setAttribute('data-near-limit', vramPct >= 85 ? 'true' : 'false');
+          dom.vramProgressbar.setAttribute('aria-valuenow', String(vramUsedRounded));
+
+          // Memória RAM Readout (exact arithmetic consistency)
+          var ramUsedRounded = Math.round(state.live.ramUsed * 10) / 10;
+          var ramFreeRounded = Math.max(0, Math.round((RAM_TOTAL_GB - ramUsedRounded) * 10) / 10);
+          var ramPctInt = clamp(Math.round((ramUsedRounded / RAM_TOTAL_GB) * 100), 0, 100);
+          var ramFreePctInt = 100 - ramPctInt;
+          var ramTone = ramPctInt >= 88 ? 'hot' : (ramPctInt >= 75 ? 'warm' : 'normal');
+
+          dom.ramPercentPill.textContent = ramPctInt + '%';
+          dom.ramPercentPill.setAttribute('data-tone', ramTone);
+          dom.ramUsedPrimary.textContent = formatPtDecimal(ramUsedRounded, 1) + ' GB';
+          dom.ramTotalSecondary.textContent = 'de ' + RAM_TOTAL_GB + ' GB';
+          dom.ramFreeCallout.textContent = formatPtDecimal(ramFreeRounded, 1) + ' GB livres';
+          dom.ramMeterFill.style.width = ((ramUsedRounded / RAM_TOTAL_GB) * 100).toFixed(1) + '%';
+          dom.ramMeterFill.setAttribute('data-near-limit', ramPctInt >= 80 ? 'true' : 'false');
+          dom.ramProgressbar.setAttribute('aria-valuenow', String(ramUsedRounded));
+
+          dom.ramTileUsed.textContent = formatPtDecimal(ramUsedRounded, 1) + ' GB';
+          dom.ramTileUsedPct.textContent = ramPctInt + '% ocupados';
+          dom.ramTileFree.textContent = formatPtDecimal(ramFreeRounded, 1) + ' GB';
+          dom.ramTileFreePct.textContent = ramFreePctInt + '% livres';
+
+          // Temperaturas List
+          SENSOR_DEFS.forEach(function (def) {
+            var refs = sensorRowRefs[def.id];
+            if (!refs) return;
+            var rawTemp = def.available ? state.live.temps[def.id] : null;
+            var info = classifyThermal(rawTemp, def);
+
+            refs.row.setAttribute('data-tone', info.tone);
+            refs.fill.setAttribute('data-tone', info.tone);
+            refs.fill.style.width = info.pct.toFixed(1) + '%';
+            refs.pill.setAttribute('data-tone', info.tone);
+            refs.pill.textContent = info.label;
+            refs.temp.textContent = info.text;
+          });
+
+          // Armazenamento Temperatures (synced 1:1 with host sensors, graceful Indisponível fallback)
+          DRIVE_DEFS.forEach(function (drive) {
+            var refs = driveRowRefs[drive.id];
+            if (!refs) return;
+            var rawTemp = null;
+            if (drive.sensorId) {
+              var sDef = findSensorDef(drive.sensorId);
+              if (sDef && sDef.available) {
+                rawTemp = state.live.temps[drive.sensorId];
+              }
+            }
+            if (rawTemp !== null && rawTemp !== undefined && Number.isFinite(rawTemp)) {
+              refs.tempBadge.setAttribute('data-available', 'true');
+              refs.tempBadge.textContent = Math.round(rawTemp) + ' °C';
+              refs.tempBadge.removeAttribute('title');
+            } else {
+              refs.tempBadge.setAttribute('data-available', 'false');
+              refs.tempBadge.textContent = 'Indisponível';
+              refs.tempBadge.setAttribute('title', 'Leitura de temperatura indisponível para esta unidade');
+            }
+          });
+        }
+
+        // High-DPI Canvas2D Chart Renderer with Monotone Cubic Hermite Interpolation
+        function getChartPalette(kind) {
+          var isDark = state.resolvedTheme === 'dark';
+          if (kind === 'cpu') {
+            return {
+              stroke: isDark ? '#60A5FA' : '#2563EB',
+              fillTop: isDark ? 'rgba(96, 165, 250, 0.25)' : 'rgba(37, 99, 235, 0.20)',
+              fillBottom: isDark ? 'rgba(96, 165, 250, 0.0)' : 'rgba(37, 99, 235, 0.0)',
+              halo: isDark ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.22)',
+              grid: isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(15, 23, 42, 0.065)',
+              hairline: isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(15, 23, 42, 0.28)',
+              axisText: isDark ? '#8792A3' : '#64748B',
+              pointCenter: isDark ? '#161920' : '#FFFFFF'
+            };
+          }
+          return {
+            stroke: isDark ? '#818CF8' : '#6366F1',
+            fillTop: isDark ? 'rgba(129, 140, 248, 0.25)' : 'rgba(99, 102, 241, 0.20)',
+            fillBottom: isDark ? 'rgba(129, 140, 248, 0.0)' : 'rgba(99, 102, 241, 0.0)',
+            halo: isDark ? 'rgba(129, 140, 248, 0.28)' : 'rgba(99, 102, 241, 0.22)',
+            grid: isDark ? 'rgba(255, 255, 255, 0.065)' : 'rgba(15, 23, 42, 0.065)',
+            hairline: isDark ? 'rgba(255, 255, 255, 0.34)' : 'rgba(15, 23, 42, 0.28)',
+            axisText: isDark ? '#8792A3' : '#64748B',
+            pointCenter: isDark ? '#161920' : '#FFFFFF'
+          };
+        }
+
+        function buildTimeTicks(windowSec) {
+          var target = state.targetWindowSec;
+          if (Math.abs(windowSec - target) < 1) {
+            if (target === 60) {
+              return [
+                { sec: 60, label: '-1 min' },
+                { sec: 45, label: '-45 s' },
+                { sec: 30, label: '-30 s' },
+                { sec: 15, label: '-15 s' },
+                { sec: 0,  label: 'Agora' }
+              ];
+            }
+            if (target === 300) {
+              return [
+                { sec: 300, label: '-5 min' },
+                { sec: 240, label: '-4 min' },
+                { sec: 180, label: '-3 min' },
+                { sec: 120, label: '-2 min' },
+                { sec: 60,  label: '-1 min' },
+                { sec: 0,   label: 'Agora' }
+              ];
+            }
+            return [
+              { sec: 900, label: '-15 min' },
+              { sec: 720, label: '-12 min' },
+              { sec: 540, label: '-9 min' },
+              { sec: 360, label: '-6 min' },
+              { sec: 180, label: '-3 min' },
+              { sec: 0,   label: 'Agora' }
+            ];
+          }
+
+          // Smooth intermediate ticks while zooming between windows
+          var steps = 4;
+          var list = [];
+          for (var i = steps; i >= 1; i--) {
+            var s = Math.round((windowSec * i) / steps);
+            var lbl = s >= 60 ? '-' + Math.round(s / 60) + ' min' : '-' + s + ' s';
+            list.push({ sec: s, label: lbl });
+          }
+          list.push({ sec: 0, label: 'Agora' });
+          return list;
+        }
+
+        function traceMonotoneSpline(ctx, xs, ys) {
+          var n = xs.length;
+          if (n === 0) return;
+          ctx.moveTo(xs[0], ys[0]);
+          if (n === 1) return;
+          if (n === 2) {
+            ctx.lineTo(xs[1], ys[1]);
+            return;
+          }
+
+          var dxs = new Array(n - 1);
+          var ms = new Array(n - 1);
+          for (var i = 0; i < n - 1; i++) {
+            var dx = xs[i + 1] - xs[i];
+            dxs[i] = dx;
+            ms[i] = dx > 1e-5 ? (ys[i + 1] - ys[i]) / dx : 0;
+          }
+
+          var tangents = new Array(n);
+          tangents[0] = ms[0];
+          tangents[n - 1] = ms[n - 2];
+          for (var j = 1; j < n - 1; j++) {
+            if (ms[j - 1] * ms[j] <= 0) {
+              tangents[j] = 0;
+            } else {
+              tangents[j] = (ms[j - 1] + ms[j]) * 0.5;
+            }
+          }
+
+          for (var k = 0; k < n - 1; k++) {
+            if (ms[k] === 0) {
+              tangents[k] = 0;
+              tangents[k + 1] = 0;
+            } else {
+              var a = tangents[k] / ms[k];
+              var b = tangents[k + 1] / ms[k];
+              var sq = a * a + b * b;
+              if (sq > 9) {
+                var tau = 3 / Math.sqrt(sq);
+                tangents[k] = tau * a * ms[k];
+                tangents[k + 1] = tau * b * ms[k];
+              }
+            }
+          }
+
+          for (var s = 0; s < n - 1; s++) {
+            var segDx = dxs[s];
+            if (segDx < 1.25) {
+              ctx.lineTo(xs[s + 1], ys[s + 1]);
+            } else {
+              var third = segDx / 3;
+              ctx.bezierCurveTo(
+                xs[s] + third,
+                ys[s] + tangents[s] * third,
+                xs[s + 1] - third,
+                ys[s + 1] - tangents[s + 1] * third,
+                xs[s + 1],
+                ys[s + 1]
+              );
+            }
+          }
+        }
+
+        function getPlotGeometry(width, height) {
+          var padLeft = 36;
+          var padRight = 10;
+          var padTop = 10;
+          var padBottom = 24;
+          return {
+            left: padLeft,
+            right: Math.max(padLeft + 40, width - padRight),
+            top: padTop,
+            bottom: Math.max(padTop + 40, height - padBottom),
+            width: Math.max(40, width - padLeft - padRight),
+            height: Math.max(40, height - padTop - padBottom)
+          };
+        }
+
+        function drawChart(kind) {
+          var isCpu = kind === 'cpu';
+          var canvas = isCpu ? dom.cpuCanvas : dom.gpuCanvas;
+          var stage = isCpu ? dom.cpuStage : dom.gpuStage;
+          var tooltip = isCpu ? dom.cpuTooltip : dom.gpuTooltip;
+          var ttTime = isCpu ? dom.cpuTtTime : dom.gpuTtTime;
+          var ttUsage = isCpu ? dom.cpuTtUsage : dom.gpuTtUsage;
+          var ttTemp = isCpu ? dom.cpuTtTemp : dom.gpuTtTemp;
+          var hoverState = state.hover[kind];
+
+          var rect = stage.getBoundingClientRect();
+          var cssW = Math.max(120, Math.floor(rect.width));
+          var cssH = Math.max(120, Math.floor(rect.height));
+          var dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+          var targetPxW = Math.round(cssW * dpr);
+          var targetPxH = Math.round(cssH * dpr);
+          if (canvas.width !== targetPxW || canvas.height !== targetPxH) {
+            canvas.width = targetPxW;
+            canvas.height = targetPxH;
+          }
+
+          var ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          ctx.save();
+          ctx.scale(dpr, dpr);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          var palette = getChartPalette(kind);
+          var plot = getPlotGeometry(cssW, cssH);
+          var winSec = clamp(state.displayWindowSec, 10, MAX_HISTORY_SEC);
+
+          // Horizontal percentage reference grid & labels
+          ctx.font = '500 11px Inter, system-ui, -apple-system, sans-serif';
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'right';
+
+          var yLevels = [0, 25, 50, 75, 100];
+          for (var g = 0; g < yLevels.length; g++) {
+            var pct = yLevels[g];
+            var y = plot.top + plot.height * (1 - pct / 100);
+            var crispY = Math.round(y) + 0.5;
+
+            ctx.beginPath();
+            ctx.strokeStyle = palette.grid;
+            ctx.lineWidth = 1;
+            ctx.moveTo(plot.left, crispY);
+            ctx.lineTo(plot.right, crispY);
+            ctx.stroke();
+
+            ctx.fillStyle = palette.axisText;
+            ctx.fillText(pct + '%', plot.left - 7, y);
+          }
+
+          // Horizontal time labels
+          var ticks = buildTimeTicks(winSec);
+          ctx.textBaseline = 'bottom';
+          var minLabelSpacing = cssW < 420 ? 58 : 48;
+          var lastDrawnX = -999;
+
+          for (var tIdx = 0; tIdx < ticks.length; tIdx++) {
+            var tk = ticks[tIdx];
+            var tx = plot.left + plot.width * (1 - tk.sec / winSec);
+            if (tx < plot.left - 2 || tx > plot.right + 2) continue;
+
+            if (tIdx === 0) {
+              ctx.textAlign = 'left';
+            } else if (tIdx === ticks.length - 1) {
+              ctx.textAlign = 'right';
+            } else {
+              ctx.textAlign = 'center';
+            }
+
+            // Prevent collision on ultra-narrow viewports
+            if (tIdx !== ticks.length - 1 && tx - lastDrawnX < minLabelSpacing) {
+              continue;
+            }
+            if (tIdx !== 0 && tIdx !== ticks.length - 1 && (plot.right - tx) < minLabelSpacing) {
+              continue;
+            }
+
+            ctx.fillStyle = palette.axisText;
+            ctx.fillText(tk.label, tx, cssH - 2);
+            lastDrawnX = tx;
+          }
+
+          // Build visible sample coordinates from history
+          var hist = state.history;
+          var totalLen = hist.length;
+          if (totalLen > 0) {
+            var maxK = Math.min(totalLen - 1, Math.ceil(winSec));
+            var xs = [];
+            var ys = [];
+            var metricKey = isCpu ? 'cpu' : 'gpu';
+
+            for (var k = maxK; k >= 0; k--) {
+              var sample = hist[totalLen - 1 - k];
+              var xPos = plot.left + plot.width * (1 - k / winSec);
+              var val = clamp(sample[metricKey], 0, 100);
+              var yPos = plot.top + plot.height * (1 - val / 100);
+              xs.push(xPos);
+              ys.push(yPos);
+            }
+
+            // Clip curve and gradient fill strictly inside plot box
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(plot.left, plot.top - 2, plot.width, plot.height + 4);
+            ctx.clip();
+
+            // Soft gradient fill under curve
+            var grad = ctx.createLinearGradient(0, plot.top, 0, plot.bottom);
+            grad.addColorStop(0, palette.fillTop);
+            grad.addColorStop(1, palette.fillBottom);
+
+            ctx.beginPath();
+            traceMonotoneSpline(ctx, xs, ys);
+            ctx.lineTo(xs[xs.length - 1], plot.bottom);
+            ctx.lineTo(xs[0], plot.bottom);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Crisp antialiased curve stroke
+            ctx.beginPath();
+            traceMonotoneSpline(ctx, xs, ys);
+            ctx.strokeStyle = palette.stroke;
+            ctx.lineWidth = 2.1;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            ctx.restore();
+
+            // Endpoint dot at Agora (right edge)
+            var endX = xs[xs.length - 1];
+            var endY = ys[ys.length - 1];
+            if (!hoverState.active) {
+              ctx.beginPath();
+              ctx.arc(endX, endY, 5.5, 0, Math.PI * 2);
+              ctx.fillStyle = palette.halo;
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.arc(endX, endY, 2.8, 0, Math.PI * 2);
+              ctx.fillStyle = palette.stroke;
+              ctx.fill();
+            }
+
+            // Interactive Hover / Keyboard Inspection Hairline & Tooltip
+            if (hoverState.active) {
+              var inspectK;
+              if (hoverState.keyOffsetSec !== null) {
+                inspectK = clamp(Math.round(hoverState.keyOffsetSec), 0, Math.min(totalLen - 1, Math.round(winSec)));
+              } else {
+                var ratio = clamp(hoverState.ratioX, 0, 1);
+                inspectK = clamp(Math.round((1 - ratio) * winSec), 0, Math.min(totalLen - 1, Math.round(winSec)));
+              }
+
+              var inspectedSample = hist[totalLen - 1 - inspectK];
+              var hx = plot.left + plot.width * (1 - inspectK / winSec);
+              var hVal = clamp(inspectedSample[metricKey], 0, 100);
+              var hy = plot.top + plot.height * (1 - hVal / 100);
+              var hTemp = isCpu ? inspectedSample.cpuTemp : inspectedSample.gpuTemp;
+
+              // Crisp vertical hairline
+              var crispHx = Math.round(hx) + 0.5;
+              ctx.beginPath();
+              ctx.strokeStyle = palette.hairline;
+              ctx.lineWidth = 1;
+              ctx.setLineDash([3, 3]);
+              ctx.moveTo(crispHx, plot.top);
+              ctx.lineTo(crispHx, plot.bottom);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              // Highlighted data point ring
+              ctx.beginPath();
+              ctx.arc(hx, hy, 7.5, 0, Math.PI * 2);
+              ctx.fillStyle = palette.halo;
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.arc(hx, hy, 4.2, 0, Math.PI * 2);
+              ctx.fillStyle = palette.stroke;
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.arc(hx, hy, 1.9, 0, Math.PI * 2);
+              ctx.fillStyle = palette.pointCenter;
+              ctx.fill();
+
+              // Update Floating DOM Tooltip
+              ttTime.textContent = formatTimeOffsetPt(inspectK);
+              ttUsage.textContent = Math.round(hVal) + '%';
+              ttTemp.textContent = Math.round(hTemp) + ' °C';
+              tooltip.setAttribute('data-visible', 'true');
+
+              var ttW = tooltip.offsetWidth || 144;
+              var ttH = tooltip.offsetHeight || 74;
+              var offsetGap = 14;
+              var txPos = hx + offsetGap;
+              if (txPos + ttW > cssW - 6) {
+                txPos = hx - ttW - offsetGap;
+              }
+              txPos = clamp(txPos, 6, Math.max(6, cssW - ttW - 6));
+
+              var tyPos = hy - ttH * 0.5;
+              tyPos = clamp(tyPos, 6, Math.max(6, plot.bottom - ttH - 2));
+              tooltip.style.transform = 'translate3d(' + Math.round(txPos) + 'px, ' + Math.round(tyPos) + 'px, 0)';
+            } else {
+              tooltip.setAttribute('data-visible', 'false');
+            }
+          }
+
+          ctx.restore();
+        }
+
+        function drawAllCharts() {
+          drawChart('cpu');
+          drawChart('gpu');
+        }
+
+        // Pointer & Keyboard Chart Inspection Wiring
+        function bindChartInteractions(kind) {
+          var stage = kind === 'cpu' ? dom.cpuStage : dom.gpuStage;
+          var hoverState = state.hover[kind];
+
+          function updatePointer(clientX) {
+            var rect = stage.getBoundingClientRect();
+            var plot = getPlotGeometry(rect.width, rect.height);
+            var localX = clientX - rect.left;
+            var ratio = (localX - plot.left) / plot.width;
+            hoverState.active = true;
+            hoverState.keyOffsetSec = null;
+            hoverState.ratioX = clamp(ratio, 0, 1);
+            drawChart(kind);
+          }
+
+          stage.addEventListener('pointermove', function (e) {
+            updatePointer(e.clientX);
+          });
+
+          stage.addEventListener('pointerdown', function (e) {
+            if (e.pointerType === 'touch') {
+              updatePointer(e.clientX);
+            }
+          });
+
+          stage.addEventListener('pointerleave', function () {
+            hoverState.active = false;
+            hoverState.keyOffsetSec = null;
+            drawChart(kind);
+          });
+
+          stage.addEventListener('keydown', function (e) {
+            var step = state.targetWindowSec <= 60 ? 2 : (state.targetWindowSec <= 300 ? 10 : 30);
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              var curLeft = hoverState.active && hoverState.keyOffsetSec !== null ? hoverState.keyOffsetSec : 0;
+              hoverState.active = true;
+              hoverState.keyOffsetSec = clamp(curLeft + step, 0, state.targetWindowSec);
+              drawChart(kind);
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              var curRight = hoverState.active && hoverState.keyOffsetSec !== null ? hoverState.keyOffsetSec : 0;
+              hoverState.active = true;
+              hoverState.keyOffsetSec = clamp(curRight - step, 0, state.targetWindowSec);
+              drawChart(kind);
+            } else if (e.key === 'Escape') {
+              if (hoverState.active) {
+                e.preventDefault();
+                hoverState.active = false;
+                hoverState.keyOffsetSec = null;
+                drawChart(kind);
+              }
+            }
+          });
+
+          stage.addEventListener('blur', function () {
+            hoverState.active = false;
+            hoverState.keyOffsetSec = null;
+            drawChart(kind);
+          });
+        }
+
+        // Smooth Time-Window Rescaling Animation
+        function animateWindowTransition(timestamp) {
+          try {
+            if (!state.windowAnimating) return;
+            if (!state.windowAnimStartTime) state.windowAnimStartTime = timestamp;
+
+            var duration = 280;
+            var elapsed = timestamp - state.windowAnimStartTime;
+            var progress = clamp(elapsed / duration, 0, 1);
+            var eased = 1 - Math.pow(1 - progress, 3);
+
+            state.displayWindowSec =
+              state.windowAnimStartSec + (state.targetWindowSec - state.windowAnimStartSec) * eased;
+
+            drawAllCharts();
+
+            if (progress < 1) {
+              requestAnimationFrame(animateWindowTransition);
+            } else {
+              state.displayWindowSec = state.targetWindowSec;
+              state.windowAnimating = false;
+              drawAllCharts();
+            }
+          } catch (err) {
+            reportRuntimeError(err);
+          }
+        }
+
+        function setTimeWindow(newWindowSec) {
+          if (newWindowSec === state.targetWindowSec) return;
+          state.targetWindowSec = newWindowSec;
+
+          dom.windowBtns.forEach(function (btn) {
+            var val = Number(btn.getAttribute('data-window'));
+            btn.setAttribute('aria-pressed', val === newWindowSec ? 'true' : 'false');
+          });
+
+          // Clamp any active keyboard offset to new window
+          ['cpu', 'gpu'].forEach(function (k) {
+            if (state.hover[k].keyOffsetSec !== null) {
+              state.hover[k].keyOffsetSec = clamp(state.hover[k].keyOffsetSec, 0, newWindowSec);
+            }
+          });
+
+          var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (prefersReduced) {
+            state.displayWindowSec = newWindowSec;
+            state.windowAnimating = false;
+            drawAllCharts();
+            return;
+          }
+
+          state.windowAnimStartSec = state.displayWindowSec;
+          state.windowAnimStartTime = 0;
+          state.windowAnimating = true;
+          requestAnimationFrame(animateWindowTransition);
+        }
+
+        // Live / Pause Control
+        function setPaused(paused) {
+          state.isPaused = paused;
+          dom.btnLive.setAttribute('data-paused', paused ? 'true' : 'false');
+          dom.btnLive.setAttribute('aria-pressed', paused ? 'true' : 'false');
+          dom.btnLive.setAttribute('title', paused ? 'Retomar atualização ao vivo' : 'Pausar atualização ao vivo');
+          dom.liveStatusText.textContent = paused ? 'Pausado' : 'Ao vivo';
+
+          if (paused) {
+            dom.liveActionIcon.innerHTML =
+              '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M3 2.2L9.8 6L3 9.8V2.2Z" fill="currentColor"/></svg>';
+          } else {
+            dom.liveActionIcon.innerHTML =
+              '<svg width="11" height="11" viewBox="0 0 12 12" fill="none"><rect x="2.5" y="2" width="2.3" height="8" rx="1" fill="currentColor"/><rect x="7.2" y="2" width="2.3" height="8" rx="1" fill="currentColor"/></svg>';
+          }
+          drawAllCharts();
+        }
+
+        // Theme Polarity (Claro / Escuro / Sistema)
+        var colorSchemeQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+        function applyThemePreference(pref) {
+          state.themePref = pref;
+          var sysDark = colorSchemeQuery ? colorSchemeQuery.matches : true;
+          var resolved = pref === 'system' ? (sysDark ? 'dark' : 'light') : pref;
+          state.resolvedTheme = resolved;
+
+          document.documentElement.setAttribute('data-theme', resolved);
+          document.documentElement.setAttribute('data-theme-pref', pref);
+
+          try {
+            localStorage.setItem('hw_monitor_theme_pref', pref);
+          } catch (_) {}
+
+          dom.themeBtns.forEach(function (btn) {
+            var choice = btn.getAttribute('data-theme-choice');
+            btn.setAttribute('aria-checked', choice === pref ? 'true' : 'false');
+          });
+
+          drawAllCharts();
+        }
+
+        // Event Listeners
+        dom.btnLive.addEventListener('click', function () {
+          setPaused(!state.isPaused);
+        });
+
+        dom.windowBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var sec = Number(btn.getAttribute('data-window'));
+            if (Number.isFinite(sec) && sec > 0) {
+              setTimeWindow(sec);
+            }
+          });
+        });
+
+        dom.themeBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var choice = btn.getAttribute('data-theme-choice');
+            if (choice === 'light' || choice === 'dark' || choice === 'system') {
+              applyThemePreference(choice);
+            }
+          });
+        });
+
+        if (colorSchemeQuery) {
+          var onSystemThemeChange = function () {
+            if (state.themePref === 'system') {
+              applyThemePreference('system');
+            }
+          };
+          if (typeof colorSchemeQuery.addEventListener === 'function') {
+            colorSchemeQuery.addEventListener('change', onSystemThemeChange);
+          } else if (typeof colorSchemeQuery.addListener === 'function') {
+            colorSchemeQuery.addListener(onSystemThemeChange);
+          }
+        }
+
+        // Responsive Resize Handling
+        if (typeof ResizeObserver === 'function') {
+          var ro = new ResizeObserver(function () {
+            try {
+              drawAllCharts();
+            } catch (err) {
+              reportRuntimeError(err);
+            }
+          });
+          ro.observe(dom.cpuStage);
+          ro.observe(dom.gpuStage);
+        } else {
+          window.addEventListener('resize', drawAllCharts);
+        }
+
+        // Initialize Prototype Surface
+        seedHistoricalTelemetry();
+        buildSensorRows();
+        buildDriveRows();
+        bindChartInteractions('cpu');
+        bindChartInteractions('gpu');
+        applyThemePreference(state.themePref);
+        renderReadouts();
+        drawAllCharts();
+
+        // 1 Hz Live Organic Telemetry Stream
+        setInterval(function () {
+          try {
+            if (state.isPaused) return;
+            state.simTimeSec += 1;
+            stepSimulation(state.simTimeSec);
+            renderReadouts();
+            if (!state.windowAnimating) {
+              drawAllCharts();
+            }
+          } catch (err) {
+            reportRuntimeError(err);
+          }
+        }, 1000);
+      } catch (initErr) {
+        reportRuntimeError(initErr);
+      }
+    })();
+  </script>
+</body>
+</html>

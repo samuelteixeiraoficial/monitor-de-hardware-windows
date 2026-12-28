@@ -1,0 +1,21 @@
+# .NET build outputs
+bin/
+obj/
+artifacts/
+dist/
+publish/
+TestResults/
+*.user
+*.suo
+*.nupkg
+*.snupkg
+*.zip
+
+# Local workspace scratch & OS noise
+scratch/
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

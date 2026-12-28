@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor de Hardware</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script src="/theme_init.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="runtime-error-banner" class="runtime-error-banner" role="alert" hidden></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-cluster">
+        <div class="brand-title-wrap">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M1.75 8.5H4.25L5.9 4.25L8.25 11.75L10.35 6.5L11.75 8.5H14.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <h1 class="app-title">Monitor de Hardware</h1>
+        </div>
+
+        <button
+          type="button"
+          id="btn-live-toggle"
+          class="live-toggle tabular"
+          aria-pressed="false"
+          data-paused="false"
+          title="Pausar atualização ao vivo"
+        >
+          <span class="live-toggle-left">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="live-status-text">Ao vivo</span>
+          </span>
+          <span class="live-toggle-action-icon" id="live-action-icon" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+              <rect x="2.5" y="2" width="2.3" height="8" rx="1" fill="currentColor"/>
+              <rect x="7.2" y="2" width="2.3" height="8" rx="1" fill="currentColor"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="controls-cluster">
+        <div class="segmented-group" role="group" aria-label="Janela de tempo dos gráficos">
+          <button type="button" class="seg-btn tabular" data-window="60" aria-pressed="true">1 min</button>
+          <button type="button" class="seg-btn tabular" data-window="300" aria-pressed="false">5 min</button>
+          <button type="button" class="seg-btn tabular" data-window="900" aria-pressed="false">15 min</button>
+        </div>
+
+        <div class="segmented-group segmented-theme" role="radiogroup" aria-label="Tema de aparência">
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="light" aria-checked="false">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M8 1.6V3.1M8 12.9V14.4M1.6 8H3.1M12.9 8H14.4M3.48 3.48L4.54 4.54M11.46 11.46L12.52 12.52M12.52 3.48L11.46 4.54M4.54 11.46L3.48 12.52" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <span>Claro</span>
+          </button>
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="dark" aria-checked="false">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M13.4 10.1A5.7 5.7 0 0 1 5.9 2.6a5.75 5.75 0 1 0 7.5 7.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span>Escuro</span>
+          </button>
+          <button type="button" class="seg-btn" role="radio" data-theme-choice="system" aria-checked="true">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="2" y="3" width="12" height="8.2" rx="1.6" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 13.5H10.5M8 11.2V13.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Sistema</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Primary Live Telemetry Pair -->
+    <div class="telemetry-hero-grid">
+      <!-- Processador (CPU) -->
+      <section class="card card-cpu" aria-labelledby="heading-cpu">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-indicator indicator-cpu" aria-hidden="true"></span>
+            <h2 id="heading-cpu" class="card-title">Processador</h2>
+          </div>
+          <span id="cpu-load-pill" class="status-pill" data-tone="na">Indisponível</span>
+        </div>
+
+        <div class="hero-metrics-row tabular">
+          <div class="hero-primary-stat" aria-label="Uso atual do processador">
+            <span id="cpu-usage-val" class="hero-percent-value">—</span>
+            <span class="hero-percent-symbol">%</span>
+          </div>
+
+          <div class="hero-secondary-cluster">
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Temperatura</span>
+              <div class="secondary-stat-value-row">
+                <span id="cpu-temp-dot" class="thermal-dot" data-tone="normal" aria-hidden="true"></span>
+                <span id="cpu-temp-val" class="secondary-stat-value">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="cpu-chart-stage"
+          class="chart-stage"
+          tabindex="0"
+          role="img"
+          aria-label="Gráfico de uso do processador em tempo real"
+        >
+          <canvas id="cpu-canvas" class="chart-canvas"></canvas>
+          <div id="cpu-tooltip" class="chart-tooltip tabular" data-visible="false" aria-hidden="true">
+            <div class="tooltip-time" id="cpu-tt-time">Agora</div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">
+                <span class="tooltip-swatch tt-swatch-cpu"></span>
+                Uso
+              </span>
+              <span class="tooltip-val" id="cpu-tt-usage">42%</span>
+            </div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">Temperatura</span>
+              <span class="tooltip-val" id="cpu-tt-temp">58 °C</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Placa de Vídeo (GPU) -->
+      <section class="card card-gpu" aria-labelledby="heading-gpu">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-indicator indicator-gpu" aria-hidden="true"></span>
+            <h2 id="heading-gpu" class="card-title">Placa de Vídeo</h2>
+          </div>
+          <span id="gpu-load-pill" class="status-pill" data-tone="na">Indisponível</span>
+        </div>
+
+        <div class="hero-metrics-row tabular">
+          <div class="hero-primary-stat" aria-label="Uso atual da placa de vídeo">
+            <span id="gpu-usage-val" class="hero-percent-value">—</span>
+            <span class="hero-percent-symbol">%</span>
+          </div>
+
+          <div class="hero-secondary-cluster">
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Consumo</span>
+              <div class="secondary-stat-value-row">
+                <span id="gpu-power-val" class="secondary-stat-value">—</span>
+              </div>
+            </div>
+            <div class="secondary-stat">
+              <span class="secondary-stat-label">Temperatura</span>
+              <div class="secondary-stat-value-row">
+                <span id="gpu-temp-dot" class="thermal-dot" data-tone="normal" aria-hidden="true"></span>
+                <span id="gpu-temp-val" class="secondary-stat-value">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="gpu-chart-stage"
+          class="chart-stage"
+          tabindex="0"
+          role="img"
+          aria-label="Gráfico de uso da placa de vídeo em tempo real"
+        >
+          <canvas id="gpu-canvas" class="chart-canvas"></canvas>
+          <div id="gpu-tooltip" class="chart-tooltip tabular" data-visible="false" aria-hidden="true">
+            <div class="tooltip-time" id="gpu-tt-time">Agora</div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">
+                <span class="tooltip-swatch tt-swatch-gpu"></span>
+                Uso
+              </span>
+              <span class="tooltip-val" id="gpu-tt-usage">54%</span>
+            </div>
+            <div class="tooltip-row">
+              <span class="tooltip-key">Temperatura</span>
+              <span class="tooltip-val" id="gpu-tt-temp">62 °C</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="vram-block tabular">
+          <div class="vram-header">
+            <span class="vram-label">Memória de Vídeo (VRAM)</span>
+            <span class="vram-numbers">
+              <span id="vram-used-text">—</span>
+              <span id="vram-free-text" class="vram-free"></span>
+            </span>
+          </div>
+          <div class="meter-track" role="progressbar" aria-label="Uso de memória de vídeo" aria-valuemin="0" aria-valuemax="24" id="vram-progressbar" aria-valuenow="0">
+            <div id="vram-meter-fill" class="meter-fill meter-fill-gpu meter-fill-init"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Lower Telemetry Trio -->
+    <div class="telemetry-lower-grid">
+      <!-- Memória RAM -->
+      <section class="card card-ram" aria-labelledby="heading-ram">
+        <div class="card-header">
+          <h2 id="heading-ram" class="card-title">Memória RAM</h2>
+          <span id="ram-percent-pill" class="status-pill tabular" data-tone="na">—</span>
+        </div>
+
+        <div class="ram-body tabular">
+          <div class="ram-left-stack">
+            <div class="ram-hero">
+              <div class="ram-used-line">
+                <span id="ram-used-primary" class="ram-used-primary">—</span>
+                <span id="ram-total-secondary" class="ram-total-secondary"></span>
+              </div>
+              <div id="ram-free-callout" class="ram-free-callout">—</div>
+            </div>
+
+            <div class="ram-meter-section">
+              <div class="ram-meter-track" role="progressbar" aria-label="Uso de memória RAM" aria-valuemin="0" aria-valuemax="96" id="ram-progressbar" aria-valuenow="0">
+                <div id="ram-meter-fill" class="meter-fill meter-fill-ram meter-fill-init"></div>
+              </div>
+              <div id="ram-scale-labels" class="ram-scale-labels" aria-hidden="true">
+                <span>0 GB</span>
+                <span>24 GB</span>
+                <span>48 GB</span>
+                <span>72 GB</span>
+                <span>96 GB</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ram-breakdown-grid">
+            <div class="ram-tile">
+              <span class="ram-tile-label">
+                <span class="tile-swatch swatch-used" aria-hidden="true"></span>
+                Em uso
+              </span>
+              <span id="ram-tile-used" class="ram-tile-value">—</span>
+              <span id="ram-tile-used-pct" class="ram-tile-sub">—</span>
+            </div>
+
+            <div class="ram-tile">
+              <span class="ram-tile-label">
+                <span class="tile-swatch swatch-free" aria-hidden="true"></span>
+                Disponível
+              </span>
+              <span id="ram-tile-free" class="ram-tile-value">—</span>
+              <span id="ram-tile-free-pct" class="ram-tile-sub">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Temperaturas -->
+      <section class="card card-temps" aria-labelledby="heading-temps">
+        <div class="card-header">
+          <h2 id="heading-temps" class="card-title">Temperaturas</h2>
+          <span id="sensors-count-label" class="card-meta-count tabular"></span>
+        </div>
+        <div id="sensors-list" class="sensors-list tabular" role="list"></div>
+      </section>
+
+      <!-- Armazenamento -->
+      <section class="card card-storage" aria-labelledby="heading-storage">
+        <div class="card-header">
+          <h2 id="heading-storage" class="card-title">Armazenamento</h2>
+          <span id="drives-count-label" class="card-meta-count tabular"></span>
+        </div>
+        <div id="drives-list" class="drives-list tabular" role="list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/ui_format.js"></script>
+  <script src="/charts_math.js"></script>
+  <script src="/charts.js"></script>
+  <script src="/ui_rows.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
