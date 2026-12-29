@@ -1,6 +1,26 @@
 # Monitor de Hardware para Windows (`0.0.1`)
 
-Aplicativo local de janela única em português brasileiro para acompanhar uso, potência, memória, temperaturas e armazenamento em Windows 10/11, sem tabelas densas, sem janelas de terminal e sem coleta de rede.
+Aplicativo local de janela única em português brasileiro para acompanhar uso, potência, memória, temperaturas e armazenamento no Windows 10/11, sem tabelas densas, sem janelas de terminal e sem coleta de rede.
+
+## Download para Windows 10 e Windows 11 (64 bits, grátis)
+
+- **[Baixar Monitor de Hardware `0.0.1` (`monitor-de-hardware-windows-0.0.1-win-x64.zip`)](https://github.com/samuelteixeiraoficial/monitor-de-hardware-windows/releases/download/v0.0.1/monitor-de-hardware-windows-0.0.1-win-x64.zip)**
+- [Ver página de releases e arquivo de verificação (`SHA256SUMS.txt`)](https://github.com/samuelteixeiraoficial/monitor-de-hardware-windows/releases/latest)
+
+Requer Windows 10 (versão 1803 ou superior) ou Windows 11 (`x64`).
+
+### Como abrir no seu Windows
+
+1. Clique no link acima para baixar o arquivo `monitor-de-hardware-windows-0.0.1-win-x64.zip`.
+2. Clique com o botão direito no `.zip` baixado → **Extrair Tudo...** → **Extrair** (não execute o aplicativo de dentro do `.zip`).
+3. Abra a pasta extraída e dê dois cliques em **`MonitorDeHardware.exe`**.
+4. Na tela azul do Windows SmartScreen (*"O Windows protegeu o computador"*), clique em **Mais informações** → **Executar assim mesmo** e depois em **Sim** no pedido de permissão de administrador. Esse aviso aparece em aplicativos gratuitos `0.0.1` de código aberto sem certificado comercial pago (em computadores corporativos gerenciados ou com o *Controle Inteligente de Aplicativos* do Windows 11 ativo, o botão *Executar assim mesmo* pode não aparecer). **Nunca** desative o Microsoft Defender, o SmartScreen ou a Integridade de Memória (HVCI).
+
+**Dica sobre temperaturas (`PawnIO` opcional):** se as temperaturas do processador ou da memória RAM não aparecerem na primeira abertura, clique em **Baixar PawnIO oficial** na faixa discreta no topo do próprio aplicativo, instale o driver oficial e reabra o programa. Se a faixa informar que o `PawnIO` está instalado mas não pôde ser aberto, reinicie o Windows ou verifique a Integridade de Memória (HVCI).
+
+**Como remover:** feche o aplicativo e apague a pasta extraída. Se quiser apagar também os dados locais de interface criados pelo `WebView2`, remova `%LOCALAPPDATA%\MonitorDeHardware\WebView2`. Caso tenha instalado o `PawnIO` opcional separadamente, ele possui desinstalador próprio em *Aplicativos Instalados* do Windows.
+
+---
 
 ## O que o aplicativo mostra
 
@@ -30,29 +50,24 @@ Este projeto **não** inclui o antigo driver `WinRing0` (bloqueado pelo Windows)
   `https://github.com/namazso/PawnIO.Setup/releases/latest`
 - Instale apenas o instalador oficial assinado se desejar habilitar leituras adicionais de temperatura de CPU e módulos de memória RAM.
 
-## Pré-requisitos de execução
+## Pré-requisitos técnicos
 
 - Windows 10 (1803 ou superior) ou Windows 11 (`x64`).
 - **Microsoft Edge WebView2 Runtime (Evergreen):** já vem instalado no Windows 11 e na maioria dos computadores com Windows 10. Caso falte em uma instalação antiga, o aplicativo avisa claramente e oferece o link oficial da Microsoft para instalação.
 
-## SmartScreen em versões `0.0.1` sem assinatura paga
+---
 
-Esta versão inicial é distribuída como pacote portátil sem certificado comercial pago. O Windows Defender SmartScreen pode exibir o aviso de **Editor desconhecido**.
+## Verificação técnica e compilação (desenvolvedores)
 
-- **Nunca desative o Microsoft Defender, o SmartScreen ou a Integridade de Memória (HVCI).**
-- Antes de executar, confira o hash SHA-256 do arquivo `.zip` em relação ao arquivo `SHA256SUMS.txt` no PowerShell:
+### Conferir integridade SHA-256 do `.zip` (PowerShell)
+
+Compare o valor exibido abaixo com o arquivo `SHA256SUMS.txt` publicado na mesma release — **sem** desativar o Microsoft Defender, o SmartScreen ou a Integridade de Memória (HVCI):
 
 ```powershell
 Get-FileHash .\monitor-de-hardware-windows-0.0.1-win-x64.zip -Algorithm SHA256
 ```
 
-## Como usar e remover
-
-1. Extraia o conteúdo de `monitor-de-hardware-windows-0.0.1-win-x64.zip` para uma pasta local.
-2. Execute `MonitorDeHardware.exe` e confirme a solicitação do UAC.
-3. Para remover completamente, basta fechar o aplicativo e apagar a pasta extraída (se você tiver instalado o `PawnIO` opcional separadamente, ele possui desinstalador próprio em *Aplicativos Instalados* do Windows).
-
-## Compilar e testar localmente (Windows com .NET 10 SDK)
+### Compilar e testar localmente (Windows com .NET 10 SDK)
 
 ```powershell
 dotnet test tests/monitor_core_tests/monitor_core_tests.csproj -c Release
